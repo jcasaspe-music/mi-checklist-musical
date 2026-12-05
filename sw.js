@@ -1,5 +1,5 @@
-const CACHE = "mi-checklist-musical-v17";
-const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
+const CACHE = "mi-checklist-musical-v18";
+const FILES = ["./", "./index.html", "./manifest.webmanifest", "./checklist-musical-180-v18.png", "./checklist-musical-192-v18.png", "./checklist-musical-512-v18.png"];
 
 self.addEventListener("install", event => {
  event.waitUntil(
@@ -24,9 +24,6 @@ self.addEventListener("message", event => {
 self.addEventListener("fetch", event => {
  const request = event.request;
  if (request.method !== "GET" || new URL(request.url).origin !== self.location.origin) return;
-
- // HTML navigation always checks the server first, so published versions appear
- // as soon as the device is online. Cached HTML is only the offline fallback.
  if (request.mode === "navigate") {
   event.respondWith(
    fetch(request, {cache:"no-store"})
@@ -41,8 +38,6 @@ self.addEventListener("fetch", event => {
   );
   return;
  }
-
- // App assets are served from cache, with a network fallback.
  event.respondWith(
   caches.match(request).then(cached => cached || fetch(request).then(response => {
    if (response && response.ok) {
