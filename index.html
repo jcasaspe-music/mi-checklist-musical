@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#151522"><title>Mi Checklist Musical v10.4</title>
+<meta name="theme-color" content="#151522"><title>Mi Checklist Musical v10.5</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -44,7 +44,7 @@ select,input,textarea{font:inherit;color:var(--text);background:var(--panel2);bo
 .dialog h3{margin-top:0}.dialog textarea{width:100%;min-height:180px}.dialog input{width:100%;margin:7px 0}
 </style></head>
 <body>
-<header><h1>🎚️ Mi Checklist Musical <span class="version">v10.4</span></h1><div class="sub">Tus listas, a tu ritmo. Los cambios se guardan automáticamente en este iPhone.</div></header>
+<header><h1>🎚️ Mi Checklist Musical <span class="version">v10.5</span></h1><div class="sub">Tus listas, a tu ritmo. Los cambios se guardan automáticamente en este iPhone.</div></header>
 <main>
 <section id="homeView">
 <div class="toolbar">
@@ -183,7 +183,7 @@ function act(list,action){
  if(action==='rename')openDialog('Editar lista',`<input id="listname" value="${esc(list.name)}" placeholder="Nombre"><p class="small">Elige un icono musical</p><select id="listicon">${icons.map(x=>`<option ${x===list.icon?'selected':''}>${x}</option>`).join('')}</select>`,()=>{list.name=document.querySelector('#listname').value.trim()||list.name;list.icon=document.querySelector('#listicon').value});
  if(action==='remove')openDialog('Eliminar lista',`<p>¿Eliminar «${esc(list.name)}» y todos sus elementos?</p>`,()=>{state.lists=state.lists.filter(x=>x.id!==list.id);editingLists.delete(list.id)});
 }
-function openDialog(title,body,fn){document.querySelector('#dtitle').textContent=title;document.querySelector('#dbody').innerHTML=body;document.querySelector('#dok').textContent=title.toLowerCase().includes('eliminar')?'Eliminar':'Guardar';dialogAction=fn;document.querySelector('#dialog').classList.remove('hidden')}
+function openDialog(title,body,fn){document.querySelector('#dtitle').textContent=title;document.querySelector('#dbody').innerHTML=body;document.querySelector('#dok').textContent=title.toLowerCase().includes('eliminar')?'Eliminar':title.toLowerCase().includes('restaurar')?'Continuar':'Guardar';dialogAction=fn;document.querySelector('#dialog').classList.remove('hidden')}
 document.querySelector('#dcancel').onclick=()=>document.querySelector('#dialog').classList.add('hidden');
 document.querySelector('#dok').onclick=()=>{dialogAction?.();save();document.querySelector('#dialog').classList.add('hidden');render()};
 function reorderItem(listId,fromId,toId,after){
@@ -275,7 +275,7 @@ document.querySelector('#addList').onclick=()=>{let l=blankList(state.lists.leng
 document.querySelector('#deleteLists').onclick=()=>{deleteMode=!deleteMode;render()};
 document.querySelector('#backHome').onclick=()=>{activeListId=null;deleteMode=false;render()};
 document.querySelector('#export').onclick=()=>{let blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='mi-checklist-respaldo.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);toast('Copia de seguridad preparada')};
-document.querySelector('#import').onclick=()=>openDialog('Restaurar copia', '<p>La restauración reemplazará todas las listas actuales. ¿Quieres continuar?</p>', ()=>document.querySelector('#file').click());
+document.querySelector('#import').onclick=()=>openDialog('Restaurar copia', '<p>La restauración reemplazará todas las listas actuales. ¿Quieres continuar?</p>', ()=>{document.querySelector('#file').click()});
 document.querySelector('#file').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let x=JSON.parse(await f.text());if(!Array.isArray(x.lists))throw Error();state=x;save();editingLists.clear();render();toast('Copia restaurada')}catch(err){toast('El archivo no parece una copia válida')}e.target.value=''};
 render();
 
@@ -283,7 +283,7 @@ render();
 if ('serviceWorker' in navigator) {
  window.addEventListener('load', async () => {
   try {
-   const registration = await navigator.serviceWorker.register('./sw.js?v=16', {updateViaCache:'none'});
+   const registration = await navigator.serviceWorker.register('./sw.js?v=17', {updateViaCache:'none'});
    registration.update().catch(()=>{});
    if (registration.waiting) registration.waiting.postMessage({type:'SKIP_WAITING'});
    registration.addEventListener('updatefound', () => {
