@@ -75,7 +75,9 @@ function walk(items,fn){items.forEach((x,i)=>{fn(x,i,items);walk(x.children||[],
 function counts(items){let a=0,b=0;walk(items,x=>{a++;if(x.done)b++});return [a,b]}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function locate(items,id,parent=null){for(let i=0;i<items.length;i++){if(items[i].id===id)return {arr:items,index:i,parent,item:items[i]};let r=locate(items[i].children||[],id,items[i]);if(r)return r}return null}
-let activeListId=null, deleteMode=false;
+let activeListId=null, deleteMode=false, dragState=null;
+function clearDropMarks(){document.querySelectorAll('.item').forEach(el=>el.classList.remove('dropbefore','dropafter'))}
+function clearDragMarks(){document.querySelectorAll('.item').forEach(el=>el.classList.remove('dragging','dropbefore','dropafter'))}
 function render(){
  const home=document.querySelector('#homeView'), detail=document.querySelector('#listView');
  if(activeListId){
@@ -113,7 +115,7 @@ function render(){
 function renderItems(items,host,depth,listId,isEdit){
  if(!items.length&&depth===0){host.innerHTML=`<div class="empty">${isEdit?'Pega o añade elementos a esta lista.':'Lista vacía. Activa la edición para añadir elementos.'}</div>`;return}
  items.forEach(item=>{
-  const row=document.createElement('div');row.className='item'+(item.done?' done':'')+(depth?' indent':'');
+  const row=document.createElement('div');row.className='item'+(item.done?' done':'')+(depth?' indent':'');row.dataset.itemId=item.id;
   row.innerHTML=`${isEdit?'<span class="draghandle" draggable="true" title="Arrastrar para cambiar de lugar" aria-label="Arrastrar para reordenar">⠿</span>':''}<input type="checkbox" ${item.done?'checked':''} aria-label="Marcar elemento"><span class="label">${esc(item.text)}</span><input class="edittext" value="${esc(item.text)}" aria-label="Texto del elemento">
   <div class="itemtools ${isEdit?'':'hidden'}"><button data="child" title="Anidar bajo el elemento anterior">↳</button><button data="up" title="Desanidar">↰</button><button data="del" title="Eliminar">×</button></div>`;
   row.querySelector('input[type=checkbox]').addEventListener('change',e=>{item.done=e.target.checked;save();render()});
@@ -122,11 +124,40 @@ function renderItems(items,host,depth,listId,isEdit){
   host.appendChild(row);
   if(isEdit){
    const handle=row.querySelector('.draghandle');
-   handle.addEventListener('dragstart',e=>{e.dataTransfer.setData('text/plain',item.id);e.dataTransfer.effectAllowed='move';row.classList.add('dragging')});
-   handle.addEventListener('dragend',()=>{document.querySelectorAll('.item').forEach(el=>el.classList.remove('dragging','dropbefore','dropafter'))});
-   row.addEventListener('dragover',e=>{e.preventDefault();if(row.classList.contains('dragging'))return;const box=row.getBoundingClientRect();row.classList.toggle('dropbefore',e.clientY<box.top+box.height/2);row.classList.toggle('dropafter',e.clientY>=box.top+box.height/2)});
-   row.addEventListener('dragleave',()=>row.classList.remove('dropbefore','dropafter'));
-   row.addEventListener('drop',e=>{e.preventDefault();const from=e.dataTransfer.getData('text/plain');if(!from||from===item.id)return;const box=row.getBoundingClientRect();reorderItem(listId,from,item.id,e.clientY>=box.top+box.height/2);});
+   handle.addEventListener('pointerdown',e=>{
+    if(e.button!==undefined&&e.button!==0)return;
+    e.preventDefault();
+    clearDragMarks();
+    dragState={listId,fromId:item.id,pointerId:e.pointerId};
+    row.classList.add('dragging');
+    handle.setPointerCapture?.(e.pointerId);
+   });
+   handle.addEventListener('pointermove',e=>{
+    if(!dragState||dragState.fromId!==item.id||dragState.pointerId!==e.pointerId)return;
+    e.preventDefault();
+    clearDropMarks();
+    const target=document.elementFromPoint(e.clientX,e.clientY)?.closest('.item');
+    if(target&&!target.classList.contains('dragging')){
+     const box=target.getBoundingClientRect();
+     target.classList.toggle('dropbefore',e.clientY<box.top+box.height/2);
+     target.classList.toggle('dropafter',e.clientY>=box.top+box.height/2);
+    }
+   });
+   const finishDrag=e=>{
+    if(!dragState||dragState.fromId!==item.id||dragState.pointerId!==e.pointerId)return;
+    const current=dragState;dragState=null;
+    const target=document.elementFromPoint(e.clientX,e.clientY)?.closest('.item');
+    if(target){
+     const targetId=target.dataset.itemId;
+     if(targetId&&targetId!==current.fromId){
+      const box=target.getBoundingClientRect();
+      reorderItem(current.listId,current.fromId,targetId,e.clientY>=box.top+box.height/2);
+     }
+    }
+    clearDragMarks();
+   };
+   handle.addEventListener('pointerup',finishDrag);
+   handle.addEventListener('pointercancel',()=>{dragState=null;clearDragMarks()});
   }
   if(item.children?.length)renderItems(item.children,host,depth+1,listId,isEdit);
  });
