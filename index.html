@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#151522"><title>Mi Checklist Musical v10.2</title>
+<meta name="theme-color" content="#151522"><title>Mi Checklist Musical v10.3</title>
 <style>
 :root{--bg:#101019;--panel:#1b1b29;--panel2:#242438;--text:#f5f4fb;--muted:#aaa8bd;--accent:#4f9dff;--green:#70d6a3;--line:#37364b}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
@@ -40,7 +40,7 @@ select,input,textarea{font:inherit;color:var(--text);background:var(--panel2);bo
 .dialog h3{margin-top:0}.dialog textarea{width:100%;min-height:180px}.dialog input{width:100%;margin:7px 0}
 </style></head>
 <body>
-<header><h1>🎚️ Mi Checklist Musical <span class="version">v10.2</span></h1><div class="sub">Tus listas, a tu ritmo. Los cambios se guardan automáticamente en este iPhone.</div></header>
+<header><h1>🎚️ Mi Checklist Musical <span class="version">v10.3</span></h1><div class="sub">Tus listas, a tu ritmo. Los cambios se guardan automáticamente en este iPhone.</div></header>
 <main>
 <section id="homeView">
 <div class="toolbar">
@@ -179,7 +179,7 @@ function act(list,action){
  if(action==='rename')openDialog('Editar lista',`<input id="listname" value="${esc(list.name)}" placeholder="Nombre"><p class="small">Elige un icono musical</p><select id="listicon">${icons.map(x=>`<option ${x===list.icon?'selected':''}>${x}</option>`).join('')}</select>`,()=>{list.name=document.querySelector('#listname').value.trim()||list.name;list.icon=document.querySelector('#listicon').value});
  if(action==='remove')openDialog('Eliminar lista',`<p>¿Eliminar «${esc(list.name)}» y todos sus elementos?</p>`,()=>{state.lists=state.lists.filter(x=>x.id!==list.id);editingLists.delete(list.id)});
 }
-function openDialog(title,body,fn){document.querySelector('#dtitle').textContent=title;document.querySelector('#dbody').innerHTML=body;dialogAction=fn;document.querySelector('#dialog').classList.remove('hidden')}
+function openDialog(title,body,fn){document.querySelector('#dtitle').textContent=title;document.querySelector('#dbody').innerHTML=body;document.querySelector('#dok').textContent=title.toLowerCase().includes('eliminar')?'Eliminar':'Guardar';dialogAction=fn;document.querySelector('#dialog').classList.remove('hidden')}
 document.querySelector('#dcancel').onclick=()=>document.querySelector('#dialog').classList.add('hidden');
 document.querySelector('#dok').onclick=()=>{dialogAction?.();save();document.querySelector('#dialog').classList.add('hidden');render()};
 function reorderItem(listId,fromId,toId,after){
