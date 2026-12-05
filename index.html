@@ -123,7 +123,7 @@ function renderItems(items,host,depth,listId,isEdit){
  items.forEach(item=>{
   const row=document.createElement('div');row.className='item'+(item.done?' done':'')+(depth?' indent':'');row.dataset.itemId=item.id;
   row.innerHTML=`${isEdit?'<span class="draghandle" draggable="true" title="Arrastrar para cambiar de lugar" aria-label="Arrastrar para reordenar">⠿</span>':''}<input type="checkbox" ${item.done?'checked':''} aria-label="Marcar elemento"><span class="label">${esc(item.text)}</span><input class="edittext" value="${esc(item.text)}" aria-label="Texto del elemento">
-  <div class="itemtools ${isEdit?'':'hidden'}"><button data-dir="child" title="Anidar bajo el elemento visible anterior">↳</button><button data-dir="up" title="Desanidar">↰</button><button data-dir="del" title="Eliminar">×</button></div>`;
+  <div class="itemtools ${isEdit?'':'hidden'}"><button data-dir="child" title="Anidar bajo el elemento inmediatamente anterior en pantalla">↳</button><button data-dir="up" title="Desanidar">↰</button><button data-dir="del" title="Eliminar">×</button></div>`;
   row.querySelector('input[type=checkbox]').addEventListener('change',e=>{item.done=e.target.checked;save();render()});
   const inp=row.querySelector('.edittext');inp.addEventListener('change',()=>{item.text=inp.value.trim()||item.text;save();render()});
   row.querySelectorAll('.itemtools button').forEach(b=>b.addEventListener('click',()=>moveItem(listId,item.id,b.dataset.dir)));
@@ -204,38 +204,49 @@ function moveItem(listId,id,dir){
  const list=state.lists.find(x=>x.id===listId);if(!list)return;
  let r=locate(list.items,id);if(!r)return;
  if(dir==='child'){
-  // Use the immediately preceding item in the visible, flattened order.
-  // This supports indenting an item under the previous row even when that
-  // row is nested in a different branch of the hierarchy.
-  const visible=flattenItems(list.items);
-  const currentIndex=visible.findIndex(x=>x.item.id===id);
+  // Read the previous row from the rendered list, so the rule matches
+  // exactly what the user sees on screen (not merely the current array).
+  const rows=[...document.querySelectorAll('#activeList .item')];
+  const currentIndex=rows.findIndex(row=>row.dataset.itemId===id);
   if(currentIndex<=0){
-   toast('No hay un elemento anterior al cual anidar este ítem.');
+   toast('No hay un elemento visual anterior al cual anidar este ítem.');
    return;
   }
-  const target=visible[currentIndex-1];
-  const parent=target.item;
-  // Do not try to move an item inside one of its own ancestors.
-  let ancestor=r.parent;
+  const previousId=rows[currentIndex-1].dataset.itemId;
+  const targetRef=locate(list.items,previousId);
+  if(!targetRef){
+   toast('No pude identificar el elemento anterior. Actualiza la lista e inténtalo de nuevo.');
+   return;
+  }
+  const parent=targetRef.item;
+  // Prevent cycles: the target cannot be this item or one of its descendants.
+  if(parent.id===id){
+   toast('No puedes anidar un elemento dentro de sí mismo.');
+   return;
+  }
+  let ancestor=r.parent, isAncestor=false;
   while(ancestor){
-   if(ancestor.id===parent.id){
-    toast('Este elemento ya está dentro de ese elemento.');
-    return;
-   }
+   if(ancestor.id===parent.id){isAncestor=true;break}
    const ancestorRef=locate(list.items,ancestor.id);
    ancestor=ancestorRef?ancestorRef.parent:null;
   }
-  const targetDepth=target.depth;
-  const resultingDeepestLevel=targetDepth+1+subtreeHeight(r.item);
+  if(isAncestor){
+   toast('No puedes anidar un elemento dentro de uno de sus propios antecesores.');
+   return;
+  }
+  const resultingDeepestLevel=targetRef.depth+1+subtreeHeight(r.item);
   if(resultingDeepestLevel>4){
    toast('Máximo 5 niveles: no se puede anidar más este elemento.');
    return;
   }
-  // Remove from its current location, then attach under the previous visible item.
+  // Keep a reference to the target object, remove the moving item,
+  // then append it as a child of the immediately previous visible row.
   r.arr.splice(r.index,1);
   parent.children=parent.children||[];
   parent.children.push(r.item);
-  save();render();return;
+  save();render();
+  toast('Anidado dentro de «'+parent.text+'».');
+  return;
  }
  if(dir==='up'){
   if(!r.parent){toast('Este elemento ya está en el nivel principal.');return}
