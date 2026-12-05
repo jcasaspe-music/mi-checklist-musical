@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#12345a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Mi Checklist">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png"><title>Mi Checklist Musical</title>
+<style>
+:root{--bg:#101019;--panel:#1b1b29;--panel2:#242438;--text:#f5f4fb;--muted:#aaa8bd;--accent:#4f9dff;--green:#70d6a3;--line:#37364b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+header{padding:22px 18px 14px;background:linear-gradient(135deg,#102d52,#171724);position:sticky;top:0;z-index:3;border-bottom:1px solid var(--line)}
+h1{font-size:22px;margin:0 0 5px}.sub{color:var(--muted);font-size:13px}
+main{max-width:760px;margin:auto;padding:16px 14px 90px}.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+button,.btn{border:0;border-radius:12px;padding:11px 13px;background:var(--panel2);color:var(--text);font-size:14px;font-weight:600;cursor:pointer}
+button.primary{background:var(--accent);color:#07182b}button:disabled{opacity:.35}
+select,input,textarea{font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:17px;padding:15px;margin:10px 0}
+.listhead{display:flex;align-items:center;gap:10px}.listhead .ico{font-size:25px}.listhead h2{font-size:18px;margin:0;flex:1}
+.progress{height:7px;background:#37364b;border-radius:20px;overflow:hidden;margin:13px 0 6px}.bar{height:100%;background:var(--green);width:0}
+.small{font-size:12px;color:var(--muted)}
+.item{display:flex;align-items:flex-start;gap:9px;padding:10px 4px;border-bottom:1px solid #302f40;min-height:44px}
+.item:last-child{border-bottom:0}.item input[type=checkbox]{width:21px;height:21px;accent-color:var(--green);margin:1px 0 0;flex:none}
+.label{flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.35;padding:2px 0}
+.done .label{text-decoration:line-through;color:var(--muted)}
+.itemtools{display:flex;gap:4px;flex-wrap:wrap}.itemtools button{padding:6px 8px;font-size:12px;border-radius:8px}
+.editing .label{display:none}.editing .edittext{display:block}.edittext{display:none;flex:1;min-width:0;width:100%;padding:8px}
+.indent{margin-left:22px;border-left:2px solid #315b88;padding-left:9px}
+.empty{color:var(--muted);padding:14px 4px;font-size:14px}
+.hidden{display:none!important}.listactions{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}
+footer{position:fixed;bottom:0;left:0;right:0;background:#151522ee;border-top:1px solid var(--line);padding:10px 14px calc(10px + env(safe-area-inset-bottom));display:flex;justify-content:center;gap:8px;z-index:5}
+footer button{flex:1;max-width:360px}
+#notice{position:fixed;top:12px;left:50%;transform:translateX(-50%);background:#34304a;padding:10px 15px;border-radius:12px;z-index:10;display:none}
+.dialogback{position:fixed;inset:0;background:#0009;display:flex;align-items:center;justify-content:center;padding:18px;z-index:20}
+.dialog{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;width:min(520px,100%)}
+.dialog h3{margin-top:0}.dialog textarea{width:100%;min-height:180px}.dialog input{width:100%;margin:7px 0}
+</style></head>
+<body>
+<header><h1>🎚️ Mi Checklist Musical</h1><div class="sub">Tus listas, a tu ritmo. Los cambios se guardan automáticamente en este iPhone.</div></header>
+<main>
+<div class="toolbar">
+<button id="addList" class="primary">＋ Nueva lista</button>
+<button id="export">⇩ Copia de seguridad</button>
+<button id="import">⇧ Restaurar copia</button><input id="file" type="file" accept="application/json" class="hidden">
+</div>
+<div id="lists"></div>
+</main>
+<footer><button id="mode" class="primary">✏️ Activar edición</button></footer><div id="notice"></div>
+<div id="dialog" class="dialogback hidden"><div class="dialog"><h3 id="dtitle">Añadir elementos</h3><div id="dbody"></div><div class="listactions"><button id="dcancel">Cancelar</button><button id="dok" class="primary">Guardar</button></div></div></div>
+<script>
+const KEY='miChecklistMusical_v1', icons=['🎸','🎹','🎤','🎧','🥁','🎛️','🎷','🎺','🎼','🔊','🎻','🎚️'];
+let state=load(), editing=false, dialogAction=null;
+function uid(){return (globalThis.crypto&&crypto.randomUUID)?crypto.randomUUID():'id-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)}
+function blankList(n){return {id:uid(),name:'Lista '+n,icon:icons[(n-1)%icons.length],items:[]}}
+function load(){try{let x=JSON.parse(localStorage.getItem(KEY));if(x&&Array.isArray(x.lists))return x}catch(e){}return {lists:Array.from({length:5},(_,i)=>blankList(i+1))}}
+function save(){localStorage.setItem(KEY,JSON.stringify(state))}
+function toast(t){let n=document.querySelector('#notice');n.textContent=t;n.style.display='block';setTimeout(()=>n.style.display='none',2200)}
+function walk(items,fn){items.forEach((x,i)=>{fn(x,i,items);walk(x.children||[],fn)})}
+function counts(items){let a=0,b=0;walk(items,x=>{a++;if(x.done)b++});return [a,b]}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function findParent(items,id,parent=null){for(let i=0;i<items.length;i++){if(items[i].id===id)return {arr:items,index:i,parent};let r=findParent(items[i].children||[],id,items[i]);if(r)return r}return null}
+function render(){
+ const root=document.querySelector('#lists');root.innerHTML='';
+ state.lists.forEach(list=>{
+  const [total,done]=counts(list.items), card=document.createElement('section');card.className='card'+(editing?' editing':'');
+  card.innerHTML=`<div class="listhead"><span class="ico">${esc(list.icon)}</span><h2>${esc(list.name)}</h2><span class="small">${done}/${total}</span></div>
+  <div class="progress"><div class="bar" style="width:${total?done/total*100:0}%"></div></div><div class="small">${total?Math.round(done/total*100)+'% completado':'Lista vacía'}</div>
+  <div class="items"></div><div class="listactions ${editing?'':'hidden'}">
+  <button data-act="paste">＋ Pegar varios</button><button data-act="add">＋ Añadir ítem</button><button data-act="rename">✏️ Nombre e icono</button><button data-act="remove">Eliminar lista</button></div>
+  <div class="listactions"><button data-act="all">${total&&done===total?'☐ Desmarcar todo':'☑ Marcar todo'}</button></div>`;
+  const itemsEl=card.querySelector('.items');renderItems(list.items,itemsEl,0,list.id);
+  card.querySelectorAll('button[data-act]').forEach(b=>b.addEventListener('click',()=>act(list,b.dataset.act)));
+  root.appendChild(card);
+ });
+}
+function renderItems(items,host,depth,listId){
+ if(!items.length&&depth===0){host.innerHTML='<div class="empty">Todavía no hay elementos. Activa edición para añadir o pegar tu lista.</div>';return}
+ items.forEach(item=>{
+  const row=document.createElement('div');row.className='item'+(item.done?' done':'')+(depth?' indent':'');
+  row.innerHTML=`<input type="checkbox" ${item.done?'checked':''} ${editing?'':'aria-label="Marcar elemento"'}><span class="label">${esc(item.text)}</span><input class="edittext" value="${esc(item.text)}" aria-label="Texto del elemento">
+  <div class="itemtools ${editing?'':'hidden'}"><button data="child" title="Anidar">↳</button><button data="up" title="Desanidar">↰</button><button data="del" title="Eliminar">×</button></div>`;
+  const cb=row.querySelector('input[type=checkbox]');cb.addEventListener('change',()=>{item.done=cb.checked;save();render()});
+  const inp=row.querySelector('.edittext');inp.addEventListener('change',()=>{item.text=inp.value.trim();save();render()});
+  row.querySelectorAll('.itemtools button').forEach(b=>b.addEventListener('click',()=>moveItem(listId,item.id,b.getAttribute('data'))));
+  host.appendChild(row);
+  if(item.children?.length)renderItems(item.children,host,depth+1,listId);
+ });
+}
+function act(list,action){
+ if(action==='all'){let [t,d]=counts(list.items),v=!(t>0&&t===d);walk(list.items,x=>x.done=v);save();render();return}
+ if(action==='add')openDialog('Añadir ítem','<input id="newtext" placeholder="Nombre del elemento">',()=>{let t=document.querySelector('#newtext').value.trim();if(t)list.items.push({id:uid(),text:t,done:false,children:[]})});
+ if(action==='paste')openDialog('Pegar lista','<p class="small">Pega tus elementos, uno por línea. Usa sangría para indicar subelementos.</p><textarea id="pastebox" placeholder="Cables&#10;  Cable de bajo&#10;  Cable XLR&#10;Afinador"></textarea>',()=>{let raw=document.querySelector('#pastebox').value;if(!raw.trim())return;let stack=[{level:-1,children:list.items}];raw.split(/\r?\n/).filter(x=>x.trim()).forEach(line=>{let lead=(line.match(/^[\t ]*/)||[''])[0],level=lead.includes('\t')?lead.length:Math.floor(lead.length/2),text=line.trim();while(stack.length>1&&stack[stack.length-1].level>=level)stack.pop();let node={id:uid(),text,done:false,children:[]};stack[stack.length-1].children.push(node);stack.push({level,children:node.children})})});
+ if(action==='rename')openDialog('Editar lista',`<input id="listname" value="${esc(list.name)}" placeholder="Nombre"><p class="small">Elige un icono musical</p><select id="listicon">${icons.map(x=>`<option ${x===list.icon?'selected':''}>${x}</option>`).join('')}</select>`,()=>{list.name=document.querySelector('#listname').value.trim()||list.name;list.icon=document.querySelector('#listicon').value});
+ if(action==='remove')openDialog('Eliminar lista',`<p>¿Eliminar «${esc(list.name)}» y todos sus elementos?</p>`,()=>{state.lists=state.lists.filter(x=>x.id!==list.id)});
+}
+function openDialog(title,body,fn){document.querySelector('#dtitle').textContent=title;document.querySelector('#dbody').innerHTML=body;dialogAction=fn;document.querySelector('#dialog').classList.remove('hidden');}
+document.querySelector('#dcancel').onclick=()=>document.querySelector('#dialog').classList.add('hidden');
+document.querySelector('#dok').onclick=()=>{dialogAction?.();save();document.querySelector('#dialog').classList.add('hidden');render()};
+function moveItem(listId,id,dir){
+ let list=state.lists.find(x=>x.id===listId),r=findParent(list.items,id);if(!r)return;
+ if(dir==='child'){if(r.index===0){toast('Añade primero otro elemento antes de anidarlo.');return}let node=r.arr[r.index],prev=r.arr[r.index-1];r.arr.splice(r.index,1);prev.children=prev.children||[];prev.children.push(node);}
+ if(dir==='up'&&r.parent){let node=r.arr[r.index],parent=r.parent,pr=findParent(list.items,parent.id);r.arr.splice(r.index,1);pr.arr.splice(pr.index+1,0,node);}
+ if(dir==='del')r.arr.splice(r.index,1);
+ save();render();
+}
+document.querySelector('#mode').onclick=()=>{editing=!editing;document.querySelector('#mode').textContent=editing?'✓ Terminar edición':'✏️ Activar edición';render()};
+document.querySelector('#addList').onclick=()=>{let l=blankList(state.lists.length+1);state.lists.push(l);save();render();toast('¡Nueva lista creada!')};
+document.querySelector('#export').onclick=()=>{let blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='mi-checklist-respaldo.json';a.click();URL.revokeObjectURL(a.href);toast('Copia de seguridad preparada')};
+document.querySelector('#import').onclick=()=>document.querySelector('#file').click();
+document.querySelector('#file').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let x=JSON.parse(await f.text());if(!Array.isArray(x.lists))throw 0;state=x;save();render();toast('Copia restaurada')}catch(err){toast('El archivo no parece una copia válida')}e.target.value=''};
+render();
+</script></body></html>
