@@ -2,8 +2,8 @@
 <html lang="es">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#151522"><title>Mi Checklist Musical v10.9</title>
-<link rel="manifest" href="./manifest.webmanifest?v=21">
+<meta name="theme-color" content="#151522"><title>Mi Checklist Musical v11.0</title>
+<link rel="manifest" href="./manifest.webmanifest?v=22">
 <link rel="apple-touch-icon" sizes="180x180" href="./checklist-musical-180-v18.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Mi Checklist">
@@ -41,7 +41,7 @@ select,input,textarea{font:inherit;color:var(--text);background:var(--panel2);bo
 .version{font-size:.58em;font-weight:600;color:var(--muted);white-space:nowrap;vertical-align:middle;margin-left:4px}.empty{color:var(--muted);padding:14px 4px;font-size:14px}
 .home-list{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:16px;margin:9px 0;background:var(--panel);border:1px solid var(--line);border-radius:15px}
 .home-list .ico{font-size:25px}.home-list .name{font-size:16px;font-weight:650;flex:1}
-.home-list .meta{font-size:12px;color:var(--muted)}.home-list .delete-one{background:#6b2935;color:#fff;flex:none}
+.home-list .meta{font-size:12px;color:var(--muted)}.home-list .duplicate-one{background:#23486e;color:#fff;flex:none;padding:9px 11px}.home-list .delete-one{background:#6b2935;color:#fff;flex:none}
 .hidden{display:none!important}.listactions{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}
 .detail-toolbar{align-items:center}.detail-toolbar #toggleEdit{margin-left:auto}
 #notice{position:fixed;top:12px;left:50%;transform:translateX(-50%);background:#34304a;padding:10px 15px;border-radius:12px;z-index:10;display:none}
@@ -54,7 +54,7 @@ select,input,textarea{font:inherit;color:var(--text);background:var(--panel2);bo
 .updatebox .music{font-size:42px;margin-bottom:8px}.updatebox h2{font-size:23px;margin:4px 0 10px}.updatebox p{color:#d0d4e1;line-height:1.45;margin:8px 0 18px}.updatebox .primary{width:100%;padding:15px;font-size:16px}.updatebox .later{margin-top:10px;background:transparent;color:#c4c5d2;text-decoration:underline}
 </style></head>
 <body>
-<header><h1>🎚️ Mi Checklist Musical <span class="version">v10.9</span></h1><div class="sub">Tus listas, a tu ritmo. Los cambios se guardan automáticamente en este iPhone.</div></header>
+<header><h1>🎚️ Mi Checklist Musical <span class="version">v11.0</span></h1><div class="sub">Tus listas, a tu ritmo. Los cambios se guardan automáticamente en este iPhone.</div></header>
 <main>
 <section id="homeView">
 <div class="toolbar">
@@ -92,8 +92,23 @@ const KEY='miChecklistMusical_v1', icons=['🎸','🎹','🎤','🎧','🥁','�
 let state=load(), editingLists=new Set(), dialogAction=null;
 function uid(){return (globalThis.crypto&&crypto.randomUUID)?crypto.randomUUID():'id-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)}
 function blankList(n){return {id:uid(),name:'Lista '+n,icon:icons[(n-1)%icons.length],items:[]}}
-function load(){try{let x=JSON.parse(localStorage.getItem(KEY));if(x&&Array.isArray(x.lists))return x}catch(e){}return {lists:Array.from({length:5},(_,i)=>blankList(i+1))}}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){toast('No se pudo guardar en este navegador')}}
+function load(){
+ try{
+  let x=JSON.parse(localStorage.getItem(KEY));
+  if(x&&Array.isArray(x.lists)){
+   x.lists=x.lists.map((list,i)=>({id:list.id||uid(),name:(typeof list.name==='string'&&list.name.trim())?list.name:'Lista '+(i+1),icon:list.icon||icons[i%icons.length],items:Array.isArray(list.items)?list.items:[]}));
+   return x;
+  }
+ }catch(e){console.warn('No se pudo leer el almacenamiento local',e)}
+ return {lists:Array.from({length:5},(_,i)=>blankList(i+1))}
+}
+function save(){
+ try{
+  // Normaliza nombres antes de persistir para evitar que una lista quede sin título.
+  state.lists.forEach((list,i)=>{if(typeof list.name!=='string'||!list.name.trim())list.name='Lista '+(i+1);if(!Array.isArray(list.items))list.items=[]});
+  localStorage.setItem(KEY,JSON.stringify(state));
+ }catch(e){toast('No se pudo guardar en este navegador')}
+}
 function toast(t){let n=document.querySelector('#notice');n.textContent=t;n.style.display='block';setTimeout(()=>n.style.display='none',2200)}
 function walk(items,fn){items.forEach((x,i)=>{fn(x,i,items);walk(x.children||[],fn)})}
 function counts(items){let a=0,b=0;walk(items,x=>{a++;if(x.done)b++});return [a,b]}
@@ -116,10 +131,10 @@ function render(){
   card.className='card'+(isEdit?' editing':'');
   card.innerHTML=`<div class="listhead"><span class="ico">${esc(list.icon)}</span><h2>${esc(list.name)}</h2><span class="small">${done}/${total}</span></div>
   <div class="progress"><div class="bar" style="width:${total?done/total*100:0}%"></div></div><div class="small">${total?Math.round(done/total*100)+'% completado':'Lista vacía'}</div>
-  <div class="items"></div>
+  <div class="listactions ${isEdit?'':'hidden'}" style="margin:14px 0 12px;padding:12px;background:#202b3d;border:1px solid #315b88;border-radius:13px">
+  <button data-act="paste">＋ Pegar varios</button><button data-act="add">＋ Añadir ítem</button><button data-act="rename">✏️ Nombre e icono</button><button data-act="remove">Eliminar lista</button></div>
   <div class="listactions"><button data-act="all">${total&&done===total?'☐ Desmarcar todo':'☑ Marcar todo'}</button></div>
-  <div class="listactions ${isEdit?'':'hidden'}">
-  <button data-act="paste">＋ Pegar varios</button><button data-act="add">＋ Añadir ítem</button><button data-act="rename">✏️ Nombre e icono</button><button data-act="remove">Eliminar lista</button></div>`;
+  <div class="items"></div>`;
   renderItems(list.items,card.querySelector('.items'),0,list.id,isEdit);
   card.querySelectorAll('button[data-act]').forEach(b=>b.addEventListener('click',()=>act(list,b.dataset.act)));
   host.appendChild(card);return;
@@ -130,13 +145,22 @@ function render(){
  state.lists.forEach(list=>{
   const [total,done]=counts(list.items),row=document.createElement('div');
   row.className='home-list';
-  row.innerHTML=`<span class="ico">${esc(list.icon)}</span><span class="name">${esc(list.name)}</span><span class="meta">${done}/${total}</span>${deleteMode?'<button class="delete-one" aria-label="Eliminar lista">×</button>':'<span aria-hidden="true">›</span>'}`;
+  row.innerHTML=`<span class="ico">${esc(list.icon)}</span><span class="name">${esc(list.name)}</span><span class="meta">${done}/${total}</span>${deleteMode?'<button class="delete-one" aria-label="Eliminar lista">×</button>':'<button class="duplicate-one" aria-label="Duplicar lista" title="Duplicar lista">⧉</button><span aria-hidden="true">›</span>'}`;
   if(deleteMode){
    row.querySelector('.delete-one').addEventListener('click',e=>{e.stopPropagation();openDialog('Eliminar lista',`<p>¿Eliminar «${esc(list.name)}» y todos sus elementos?</p>`,()=>{state.lists=state.lists.filter(x=>x.id!==list.id);editingLists.delete(list.id)})});
-  }else row.addEventListener('click',()=>{activeListId=list.id;render()});
+  }else {
+   row.querySelector('.duplicate-one').addEventListener('click',e=>{e.stopPropagation();duplicateList(list.id)});
+   row.addEventListener('click',()=>{activeListId=list.id;render()});
+  }
   root.appendChild(row);
  });
  if(!state.lists.length)root.innerHTML='<div class="empty">Todavía no tienes listas. Pulsa «Nueva lista» para crear la primera.</div>';
+}
+function cloneItemsWithNewIds(items){return (items||[]).map(item=>({id:uid(),text:String(item.text??''),done:!!item.done,children:cloneItemsWithNewIds(item.children||[])}))}
+function duplicateList(id){
+ const source=state.lists.find(x=>x.id===id);if(!source)return;
+ const copy={id:uid(),name:(source.name||'Lista')+' (copia)',icon:source.icon||icons[0],items:cloneItemsWithNewIds(source.items||[])};
+ const index=state.lists.findIndex(x=>x.id===id);state.lists.splice(index+1,0,copy);save();render();toast('Lista duplicada. Puedes cambiarle el nombre desde Editar.');
 }
 function renderItems(items,host,depth,listId,isEdit){
  if(!items.length&&depth===0){host.innerHTML=`<div class="empty">${isEdit?'Pega o añade elementos a esta lista.':'Lista vacía. Activa la edición para añadir elementos.'}</div>`;return}
@@ -309,6 +333,10 @@ document.querySelector('#export').onclick=()=>{let blob=new Blob([JSON.stringify
 document.querySelector('#import').onclick=()=>openDialog('Restaurar copia', '<p>La restauración reemplazará todas las listas actuales. ¿Quieres continuar?</p>', ()=>{document.querySelector('#file').click()});
 document.querySelector('#file').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let x=JSON.parse(await f.text());if(!Array.isArray(x.lists))throw Error();state=x;save();editingLists.clear();render();toast('Copia restaurada')}catch(err){toast('El archivo no parece una copia válida')}e.target.value=''};
 render();
+// Refuerza la persistencia antes de suspensiones/cierres del navegador o de iOS.
+window.addEventListener('pagehide', save);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') save(); });
+window.addEventListener('beforeunload', save);
 
 // PWA: detección de versiones nuevas y actualización bajo decisión del usuario.
 if ('serviceWorker' in navigator) {
@@ -330,7 +358,7 @@ if ('serviceWorker' in navigator) {
  };
  window.addEventListener('load', async () => {
   try {
-   swRegistration = await navigator.serviceWorker.register('./sw.js?v=21', {updateViaCache:'none'});
+   swRegistration = await navigator.serviceWorker.register('./sw.js?v=22', {updateViaCache:'none'});
    if (swRegistration.waiting && navigator.serviceWorker.controller) showUpdatePrompt();
    swRegistration.addEventListener('updatefound', () => {
     const worker = swRegistration.installing;
@@ -356,6 +384,7 @@ if ('serviceWorker' in navigator) {
   }
  });
  document.querySelector('#updateNow').addEventListener('click', () => {
+  save();
   if (!swRegistration?.waiting) { prompt.classList.add('hidden'); checkForUpdate(); return; }
   updateInProgress = true;
   document.querySelector('#updateNow').disabled = true;
