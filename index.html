@@ -172,7 +172,7 @@ function act(list,action){
  if(action==='mode'){if(editingLists.has(list.id))editingLists.delete(list.id);else editingLists.add(list.id);render();return}
  if(action==='all'){let [t,d]=counts(list.items),v=!(t>0&&t===d);walk(list.items,x=>x.done=v);save();render();return}
  if(action==='add')openDialog('Añadir ítem','<input id="newtext" placeholder="Nombre del elemento">',()=>{let t=document.querySelector('#newtext').value.trim();if(t)list.items.push({id:uid(),text:t,done:false,children:[]})});
- if(action==='paste')openDialog('Pegar lista','<p class="small">Pega tus elementos, uno por línea. Puedes usar dos espacios o tabulación al inicio para crear subelementos.</p><textarea id="pastebox" placeholder="Cables&#10;  Cable de bajo&#10;  Cable XLR&#10;Afinador"></textarea>',()=>{let raw=document.querySelector('#pastebox').value;if(!raw.trim())return;let stack=[{level:-1,children:list.items}];raw.split(/\r?\n/).filter(x=>x.trim()).forEach(line=>{let lead=(line.match(/^[\t ]*/)||[''])[0],level=lead.includes('\t')?lead.length:Math.floor(lead.length/2);while(stack.length>1&&stack[stack.length-1].level>=level)stack.pop();let node={id:uid(),text:line.trim(),done:false,children:[]};stack[stack.length-1].children.push(node);stack.push({level,children:node.children})})});
+ if(action==='paste')openDialog('Pegar lista','<p class="small">Pega tus elementos, uno por línea. Puedes usar dos espacios o tabulación al inicio para crear subelementos.</p><textarea id="pastebox" placeholder="Cables&#10;  Cable de bajo&#10;  Cable XLR&#10;Afinador"></textarea>',()=>{let raw=document.querySelector('#pastebox').value;if(!raw.trim())return;let stack=[{level:-1,children:list.items}];raw.split(/\r?\n/).filter(x=>x.trim()).forEach(line=>{let lead=(line.match(/^[\t ]*/)||[''])[0],level=Math.min(4,lead.includes('\t')?lead.length:Math.floor(lead.length/2));while(stack.length>1&&stack[stack.length-1].level>=level)stack.pop();let node={id:uid(),text:line.trim(),done:false,children:[]};stack[stack.length-1].children.push(node);stack.push({level,children:node.children})})});
  if(action==='rename')openDialog('Editar lista',`<input id="listname" value="${esc(list.name)}" placeholder="Nombre"><p class="small">Elige un icono musical</p><select id="listicon">${icons.map(x=>`<option ${x===list.icon?'selected':''}>${x}</option>`).join('')}</select>`,()=>{list.name=document.querySelector('#listname').value.trim()||list.name;list.icon=document.querySelector('#listicon').value});
  if(action==='remove')openDialog('Eliminar lista',`<p>¿Eliminar «${esc(list.name)}» y todos sus elementos?</p>`,()=>{state.lists=state.lists.filter(x=>x.id!==list.id);editingLists.delete(list.id)});
 }
@@ -188,12 +188,31 @@ function reorderItem(listId,fromId,toId,after){
  const targetIndex=from.arr.findIndex(x=>x.id===toId);if(targetIndex<0){from.arr.splice(from.index,0,moved);render();return}
  from.arr.splice(targetIndex+(after?1:0),0,moved);save();render();
 }
+function itemDepth(items,id,depth=0){
+ for(const node of items){
+  if(node.id===id)return depth;
+  const found=itemDepth(node.children||[],id,depth+1);
+  if(found!==-1)return found;
+ }
+ return -1;
+}
+function subtreeHeight(node){
+ const kids=node.children||[];
+ if(!kids.length)return 0;
+ return 1+Math.max(...kids.map(subtreeHeight));
+}
 function moveItem(listId,id,dir){
  const list=state.lists.find(x=>x.id===listId);if(!list)return;
  const r=locate(list.items,id);if(!r)return;
  if(dir==='child'){
   if(r.index===0){toast('Para anidar, debe existir un elemento anterior en el mismo nivel.');return}
   const parent=r.arr[r.index-1];
+  const parentDepth=itemDepth(list.items,parent.id);
+  const resultingDeepestLevel=parentDepth+1+subtreeHeight(r.item);
+  if(resultingDeepestLevel>4){
+   toast('Máximo 5 niveles: no se puede anidar más este elemento.');
+   return;
+  }
   r.arr.splice(r.index,1);
   parent.children=parent.children||[];
   parent.children.push(r.item);
