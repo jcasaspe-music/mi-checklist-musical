@@ -2,8 +2,8 @@
 <html lang="es">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#151522"><title>Mi Checklist Musical v10.7</title>
-<link rel="manifest" href="./manifest.webmanifest?v=19">
+<meta name="theme-color" content="#151522"><title>Mi Checklist Musical v10.9</title>
+<link rel="manifest" href="./manifest.webmanifest?v=21">
 <link rel="apple-touch-icon" sizes="180x180" href="./checklist-musical-180-v18.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Mi Checklist">
@@ -25,6 +25,12 @@ select,input,textarea{font:inherit;color:var(--text);background:var(--panel2);bo
 .label{flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.35;padding:2px 0}
 .done .label{text-decoration:line-through;color:var(--muted)}
 .itemtools{display:flex;gap:4px;flex-wrap:wrap}
+/* En móviles en vertical, los controles se desplazan horizontalmente para dar más espacio al texto. */
+@media (max-width:700px) and (orientation:portrait){
+ .itemtools{flex:0 0 auto;flex-wrap:nowrap;max-width: min(34vw, 132px);overflow-x:auto;overflow-y:hidden;white-space:nowrap;touch-action:pan-x;-webkit-overflow-scrolling:touch;scrollbar-width:none;overscroll-behavior-x:contain;padding-bottom:2px}
+ .itemtools::-webkit-scrollbar{display:none}
+ .itemtools button{flex:0 0 34px}
+}
 .draghandle{cursor:grab;touch-action:none;user-select:none;font-size:19px;color:var(--muted);padding:3px 7px;border-radius:8px;align-self:center}
 .item.dragging{opacity:.35;outline:2px dashed var(--accent)}
 .item.dropbefore{border-top:3px solid var(--accent)}
@@ -42,9 +48,13 @@ select,input,textarea{font:inherit;color:var(--text);background:var(--panel2);bo
 .dialogback{position:fixed;inset:0;background:#0009;display:flex;align-items:center;justify-content:center;padding:18px;z-index:20}
 .dialog{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;width:min(520px,100%)}
 .dialog h3{margin-top:0}.dialog textarea{width:100%;min-height:180px}.dialog input{width:100%;margin:7px 0}
+
+.updateback.hidden{display:none!important}.updateback{position:fixed;inset:0;background:rgba(0,0,0,.82);display:flex;align-items:center;justify-content:center;padding:22px;z-index:1000}
+.updatebox{width:min(440px,100%);background:linear-gradient(160deg,#203d60,#1b1b29 65%);border:1px solid #4f9dff;border-radius:24px;padding:26px 22px;text-align:center;box-shadow:0 18px 60px #000b}
+.updatebox .music{font-size:42px;margin-bottom:8px}.updatebox h2{font-size:23px;margin:4px 0 10px}.updatebox p{color:#d0d4e1;line-height:1.45;margin:8px 0 18px}.updatebox .primary{width:100%;padding:15px;font-size:16px}.updatebox .later{margin-top:10px;background:transparent;color:#c4c5d2;text-decoration:underline}
 </style></head>
 <body>
-<header><h1>🎚️ Mi Checklist Musical <span class="version">v10.7</span></h1><div class="sub">Tus listas, a tu ritmo. Los cambios se guardan automáticamente en este iPhone.</div></header>
+<header><h1>🎚️ Mi Checklist Musical <span class="version">v10.9</span></h1><div class="sub">Tus listas, a tu ritmo. Los cambios se guardan automáticamente en este iPhone.</div></header>
 <main>
 <section id="homeView">
 <div class="toolbar">
@@ -70,6 +80,12 @@ select,input,textarea{font:inherit;color:var(--text);background:var(--panel2);bo
 </section>
 </main>
 <div id="notice"></div>
+<div id="updatePrompt" class="updateback hidden" role="dialog" aria-modal="true" aria-labelledby="updateTitle">
+ <div class="updatebox"><div class="music">🎵</div><h2 id="updateTitle">¡Hay una nueva versión!</h2>
+ <p id="updateMessage">Mi Checklist Musical tiene una actualización disponible.</p>
+ <button id="updateNow" class="primary">ACTUALIZAR AHORA</button>
+ <button id="updateLater" class="later">Más tarde</button></div>
+</div>
 <div id="dialog" class="dialogback hidden"><div class="dialog"><h3 id="dtitle">Añadir elementos</h3><div id="dbody"></div><div class="listactions"><button id="dcancel">Cancelar</button><button id="dok" class="primary">Guardar</button></div></div></div>
 <script>
 const KEY='miChecklistMusical_v1', icons=['🎸','🎹','🎤','🎧','🥁','🎛️','🎷','🎺','🎼','🔊','🎻','🎚️'];
@@ -294,31 +310,61 @@ document.querySelector('#import').onclick=()=>openDialog('Restaurar copia', '<p>
 document.querySelector('#file').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let x=JSON.parse(await f.text());if(!Array.isArray(x.lists))throw Error();state=x;save();editingLists.clear();render();toast('Copia restaurada')}catch(err){toast('El archivo no parece una copia válida')}e.target.value=''};
 render();
 
-// PWA: comprobar actualizaciones al abrir Safari o la app instalada.
+// PWA: detección de versiones nuevas y actualización bajo decisión del usuario.
 if ('serviceWorker' in navigator) {
+ let swRegistration = null;
+ let updateDismissed = false;
+ let updateInProgress = false;
+ let reloadingForUpdate = false;
+ const prompt = document.querySelector('#updatePrompt');
+ const message = document.querySelector('#updateMessage');
+ const showUpdatePrompt = () => {
+  if (!swRegistration?.waiting || updateDismissed || updateInProgress) return;
+  message.textContent = 'Mi Checklist Musical tiene una actualización disponible. Tus listas se conservarán.';
+  prompt.classList.remove('hidden');
+ };
+ const checkForUpdate = async () => {
+  if (!swRegistration || !navigator.onLine) return;
+  try { await swRegistration.update(); } catch (error) { console.warn('No se pudo comprobar si hay actualizaciones', error); }
+  if (swRegistration.waiting) showUpdatePrompt();
+ };
  window.addEventListener('load', async () => {
   try {
-   const registration = await navigator.serviceWorker.register('./sw.js?v=19', {updateViaCache:'none'});
-   registration.update().catch(()=>{});
-   if (registration.waiting) registration.waiting.postMessage({type:'SKIP_WAITING'});
-   registration.addEventListener('updatefound', () => {
-    const worker = registration.installing;
+   swRegistration = await navigator.serviceWorker.register('./sw.js?v=21', {updateViaCache:'none'});
+   if (swRegistration.waiting && navigator.serviceWorker.controller) showUpdatePrompt();
+   swRegistration.addEventListener('updatefound', () => {
+    const worker = swRegistration.installing;
     if (!worker) return;
     worker.addEventListener('statechange', () => {
-     if (worker.state === 'installed' && navigator.serviceWorker.controller) {
-      worker.postMessage({type:'SKIP_WAITING'});
-     }
+     if (worker.state === 'installed' && navigator.serviceWorker.controller) setTimeout(showUpdatePrompt, 250);
     });
    });
-   let refreshing = false;
+   checkForUpdate();
+   window.addEventListener('pageshow', () => { if (document.visibilityState === 'visible') { updateDismissed = false; checkForUpdate(); } });
+   document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') { updateDismissed = false; checkForUpdate(); }
+   });
+   window.addEventListener('focus', () => { updateDismissed = false; checkForUpdate(); });
+   setInterval(checkForUpdate, 5 * 60 * 1000);
    navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (refreshing) return;
-    refreshing = true;
+    if (reloadingForUpdate) return;
+    reloadingForUpdate = true;
     window.location.reload();
    });
   } catch (error) {
    console.warn('No se pudo comprobar la actualización de la app', error);
   }
+ });
+ document.querySelector('#updateNow').addEventListener('click', () => {
+  if (!swRegistration?.waiting) { prompt.classList.add('hidden'); checkForUpdate(); return; }
+  updateInProgress = true;
+  document.querySelector('#updateNow').disabled = true;
+  document.querySelector('#updateNow').textContent = 'ACTUALIZANDO…';
+  swRegistration.waiting.postMessage({type:'SKIP_WAITING'});
+ });
+ document.querySelector('#updateLater').addEventListener('click', () => {
+  updateDismissed = true;
+  prompt.classList.add('hidden');
  });
 }
 

@@ -1,12 +1,9 @@
-const CACHE = "mi-checklist-musical-v19";
+const CACHE = "mi-checklist-musical-v21";
 const FILES = ["./", "./index.html", "./manifest.webmanifest", "./checklist-musical-180-v18.png", "./checklist-musical-192-v18.png", "./checklist-musical-512-v18.png"];
 
 self.addEventListener("install", event => {
- event.waitUntil(
-  caches.open(CACHE)
-   .then(cache => cache.addAll(FILES))
-   .then(() => self.skipWaiting())
- );
+ event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILES)));
+ // No activar automáticamente: la app le preguntará al usuario.
 });
 
 self.addEventListener("activate", event => {
