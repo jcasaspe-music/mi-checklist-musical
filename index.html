@@ -2,8 +2,8 @@
 <html lang="es">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#151522"><title>Mi Checklist Musical v10.6</title>
-<link rel="manifest" href="./manifest.webmanifest?v=18">
+<meta name="theme-color" content="#151522"><title>Mi Checklist Musical v10.7</title>
+<link rel="manifest" href="./manifest.webmanifest?v=19">
 <link rel="apple-touch-icon" sizes="180x180" href="./checklist-musical-180-v18.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Mi Checklist">
@@ -44,7 +44,7 @@ select,input,textarea{font:inherit;color:var(--text);background:var(--panel2);bo
 .dialog h3{margin-top:0}.dialog textarea{width:100%;min-height:180px}.dialog input{width:100%;margin:7px 0}
 </style></head>
 <body>
-<header><h1>🎚️ Mi Checklist Musical <span class="version">v10.6</span></h1><div class="sub">Tus listas, a tu ritmo. Los cambios se guardan automáticamente en este iPhone.</div></header>
+<header><h1>🎚️ Mi Checklist Musical <span class="version">v10.7</span></h1><div class="sub">Tus listas, a tu ritmo. Los cambios se guardan automáticamente en este iPhone.</div></header>
 <main>
 <section id="homeView">
 <div class="toolbar">
@@ -130,7 +130,7 @@ function renderItems(items,host,depth,listId,isEdit){
   // moves farther right, instead of giving every child the same 22px offset.
   row.style.marginLeft=(depth*22)+'px';
   row.innerHTML=`${isEdit?'<span class="draghandle" draggable="true" title="Arrastrar para cambiar de lugar" aria-label="Arrastrar para reordenar">⠿</span>':''}<input type="checkbox" ${item.done?'checked':''} aria-label="Marcar elemento"><span class="label">${esc(item.text)}</span><input class="edittext" value="${esc(item.text)}" aria-label="Texto del elemento">
-  <div class="itemtools ${isEdit?'':'hidden'}"><button data-dir="child" title="Anidar bajo el elemento inmediatamente anterior en pantalla">↳</button><button data-dir="up" title="Desanidar">↰</button><button data-dir="del" title="Eliminar">×</button></div>`;
+  <div class="itemtools ${isEdit?'':'hidden'}"><button data-dir="addchild" title="Añadir subítem dentro de este elemento" ${depth>=4?'disabled':''}>＋</button><button data-dir="raise" title="Subir un puesto">↑</button><button data-dir="lower" title="Bajar un puesto">↓</button><button data-dir="child" title="Anidar bajo el elemento inmediatamente anterior en pantalla">↳</button><button data-dir="up" title="Desanidar">↰</button><button data-dir="del" title="Eliminar">×</button></div>`;
   row.querySelector('input[type=checkbox]').addEventListener('change',e=>{item.done=e.target.checked;save();render()});
   const inp=row.querySelector('.edittext');inp.addEventListener('change',()=>{item.text=inp.value.trim()||item.text;save();render()});
   row.querySelectorAll('.itemtools button').forEach(b=>b.addEventListener('click',()=>moveItem(listId,item.id,b.dataset.dir)));
@@ -178,7 +178,7 @@ function renderItems(items,host,depth,listId,isEdit){
 function act(list,action){
  if(action==='mode'){if(editingLists.has(list.id))editingLists.delete(list.id);else editingLists.add(list.id);render();return}
  if(action==='all'){let [t,d]=counts(list.items),v=!(t>0&&t===d);walk(list.items,x=>x.done=v);save();render();return}
- if(action==='add')openDialog('Añadir ítem','<input id="newtext" placeholder="Nombre del elemento">',()=>{let t=document.querySelector('#newtext').value.trim();if(t)list.items.push({id:uid(),text:t,done:false,children:[]})});
+ if(action==='add')openDialog('Añadir ítem','<input id="newtext" placeholder="Nombre del elemento">',()=>{let t=document.querySelector('#newtext').value.trim();if(t)list.items.unshift({id:uid(),text:t,done:false,children:[]})});
  if(action==='paste')openDialog('Pegar lista','<p class="small">Pega tus elementos, uno por línea. Puedes usar dos espacios o tabulación al inicio para crear subelementos.</p><textarea id="pastebox" placeholder="Cables&#10;  Cable de bajo&#10;  Cable XLR&#10;Afinador"></textarea>',()=>{let raw=document.querySelector('#pastebox').value;if(!raw.trim())return;let stack=[{level:-1,children:list.items}];raw.split(/\r?\n/).filter(x=>x.trim()).forEach(line=>{let lead=(line.match(/^[\t ]*/)||[''])[0],level=Math.min(4,lead.includes('\t')?lead.length:Math.floor(lead.length/2));while(stack.length>1&&stack[stack.length-1].level>=level)stack.pop();let node={id:uid(),text:line.trim(),done:false,children:[]};stack[stack.length-1].children.push(node);stack.push({level,children:node.children})})});
  if(action==='rename')openDialog('Editar lista',`<input id="listname" value="${esc(list.name)}" placeholder="Nombre"><p class="small">Elige un icono musical</p><select id="listicon">${icons.map(x=>`<option ${x===list.icon?'selected':''}>${x}</option>`).join('')}</select>`,()=>{list.name=document.querySelector('#listname').value.trim()||list.name;list.icon=document.querySelector('#listicon').value});
  if(action==='remove')openDialog('Eliminar lista',`<p>¿Eliminar «${esc(list.name)}» y todos sus elementos?</p>`,()=>{state.lists=state.lists.filter(x=>x.id!==list.id);editingLists.delete(list.id)});
@@ -210,6 +210,21 @@ function subtreeHeight(node){
 function moveItem(listId,id,dir){
  const list=state.lists.find(x=>x.id===listId);if(!list)return;
  let r=locate(list.items,id);if(!r)return;
+ if(dir==='addchild'){
+  const depth=flattenItems(list.items).find(x=>x.item.id===id)?.depth??0;
+  if(depth>=4){toast('Máximo 5 niveles: no puedes añadir más subniveles aquí.');return}
+  openDialog('Añadir subítem',`<p class="small">Se añadirá dentro de «${esc(r.item.text)}».</p><input id="newtext" placeholder="Nombre del subítem">`,()=>{
+   const t=document.querySelector('#newtext').value.trim();
+   if(t){r.item.children=r.item.children||[];r.item.children.push({id:uid(),text:t,done:false,children:[]})}
+  });
+  return;
+ }
+ if(dir==='raise'||dir==='lower'){
+  const nextIndex=r.index+(dir==='raise'?-1:1);
+  if(nextIndex<0||nextIndex>=r.arr.length){toast(dir==='raise'?'Este elemento ya está primero en su nivel.':'Este elemento ya está último en su nivel.');return}
+  const swap=r.arr[nextIndex];r.arr[nextIndex]=r.item;r.arr[r.index]=swap;
+  save();render();return;
+ }
  if(dir==='child'){
   // Read the previous row from the rendered list, so the rule matches
   // exactly what the user sees on screen (not merely the current array).
@@ -283,7 +298,7 @@ render();
 if ('serviceWorker' in navigator) {
  window.addEventListener('load', async () => {
   try {
-   const registration = await navigator.serviceWorker.register('./sw.js?v=18', {updateViaCache:'none'});
+   const registration = await navigator.serviceWorker.register('./sw.js?v=19', {updateViaCache:'none'});
    registration.update().catch(()=>{});
    if (registration.waiting) registration.waiting.postMessage({type:'SKIP_WAITING'});
    registration.addEventListener('updatefound', () => {

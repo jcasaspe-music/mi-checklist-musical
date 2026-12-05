@@ -1,4 +1,4 @@
-const CACHE = "mi-checklist-musical-v18";
+const CACHE = "mi-checklist-musical-v19";
 const FILES = ["./", "./index.html", "./manifest.webmanifest", "./checklist-musical-180-v18.png", "./checklist-musical-192-v18.png", "./checklist-musical-512-v18.png"];
 
 self.addEventListener("install", event => {
