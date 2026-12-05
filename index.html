@@ -33,6 +33,7 @@ select,input,textarea{font:inherit;color:var(--text);background:var(--panel2);bo
 .home-list .ico{font-size:25px}.home-list .name{font-size:16px;font-weight:650;flex:1}
 .home-list .meta{font-size:12px;color:var(--muted)}.home-list .delete-one{background:#6b2935;color:#fff;flex:none}
 .hidden{display:none!important}.listactions{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}
+.detail-toolbar{align-items:center}.detail-toolbar #toggleEdit{margin-left:auto}
 #notice{position:fixed;top:12px;left:50%;transform:translateX(-50%);background:#34304a;padding:10px 15px;border-radius:12px;z-index:10;display:none}
 .dialogback{position:fixed;inset:0;background:#0009;display:flex;align-items:center;justify-content:center;padding:18px;z-index:20}
 .dialog{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;width:min(520px,100%)}
@@ -57,7 +58,10 @@ select,input,textarea{font:inherit;color:var(--text);background:var(--panel2);bo
 </div></div>
 </section>
 <section id="listView" class="hidden">
-<div class="toolbar"><button id="backHome">← Volver al inicio</button></div>
+<div class="toolbar detail-toolbar">
+<button id="backHome">← Volver al inicio</button>
+<button id="toggleEdit" class="primary">✏️ Editar</button>
+</div>
 <div id="activeList"></div>
 </section>
 </main>
@@ -86,12 +90,14 @@ function render(){
   if(!list){activeListId=null;render();return}
   const host=document.querySelector('#activeList');host.innerHTML='';
   const isEdit=editingLists.has(list.id),[total,done]=counts(list.items),card=document.createElement('section');
+  const editButton=document.querySelector('#toggleEdit');
+  editButton.textContent=isEdit?'✓ Terminar edición':'✏️ Editar';
+  editButton.onclick=()=>{if(editingLists.has(list.id))editingLists.delete(list.id);else editingLists.add(list.id);render()};
   card.className='card'+(isEdit?' editing':'');
   card.innerHTML=`<div class="listhead"><span class="ico">${esc(list.icon)}</span><h2>${esc(list.name)}</h2><span class="small">${done}/${total}</span></div>
   <div class="progress"><div class="bar" style="width:${total?done/total*100:0}%"></div></div><div class="small">${total?Math.round(done/total*100)+'% completado':'Lista vacía'}</div>
   <div class="items"></div>
-  <div class="listactions"><button class="primary" data-act="mode">${isEdit?'✓ Terminar edición':'✏️ Editar esta lista'}</button>
-  <button data-act="all">${total&&done===total?'☐ Desmarcar todo':'☑ Marcar todo'}</button></div>
+  <div class="listactions"><button data-act="all">${total&&done===total?'☐ Desmarcar todo':'☑ Marcar todo'}</button></div>
   <div class="listactions ${isEdit?'':'hidden'}">
   <button data-act="paste">＋ Pegar varios</button><button data-act="add">＋ Añadir ítem</button><button data-act="rename">✏️ Nombre e icono</button><button data-act="remove">Eliminar lista</button></div>`;
   renderItems(list.items,card.querySelector('.items'),0,list.id,isEdit);
@@ -117,10 +123,10 @@ function renderItems(items,host,depth,listId,isEdit){
  items.forEach(item=>{
   const row=document.createElement('div');row.className='item'+(item.done?' done':'')+(depth?' indent':'');row.dataset.itemId=item.id;
   row.innerHTML=`${isEdit?'<span class="draghandle" draggable="true" title="Arrastrar para cambiar de lugar" aria-label="Arrastrar para reordenar">⠿</span>':''}<input type="checkbox" ${item.done?'checked':''} aria-label="Marcar elemento"><span class="label">${esc(item.text)}</span><input class="edittext" value="${esc(item.text)}" aria-label="Texto del elemento">
-  <div class="itemtools ${isEdit?'':'hidden'}"><button data="child" title="Anidar bajo el elemento anterior">↳</button><button data="up" title="Desanidar">↰</button><button data="del" title="Eliminar">×</button></div>`;
+  <div class="itemtools ${isEdit?'':'hidden'}"><button data-dir="child" title="Anidar bajo el elemento anterior">↳</button><button data-dir="up" title="Desanidar">↰</button><button data-dir="del" title="Eliminar">×</button></div>`;
   row.querySelector('input[type=checkbox]').addEventListener('change',e=>{item.done=e.target.checked;save();render()});
   const inp=row.querySelector('.edittext');inp.addEventListener('change',()=>{item.text=inp.value.trim()||item.text;save();render()});
-  row.querySelectorAll('.itemtools button').forEach(b=>b.addEventListener('click',()=>moveItem(listId,item.id,b.dataset)));
+  row.querySelectorAll('.itemtools button').forEach(b=>b.addEventListener('click',()=>moveItem(listId,item.id,b.dataset.dir)));
   host.appendChild(row);
   if(isEdit){
    const handle=row.querySelector('.draghandle');
@@ -183,21 +189,37 @@ function reorderItem(listId,fromId,toId,after){
  from.arr.splice(targetIndex+(after?1:0),0,moved);save();render();
 }
 function moveItem(listId,id,dir){
- const list=state.lists.find(x=>x.id===listId),r=locate(list.items,id);if(!r)return;
+ const list=state.lists.find(x=>x.id===listId);if(!list)return;
+ const r=locate(list.items,id);if(!r)return;
  if(dir==='child'){
-  if(r.index===0){toast('Para anidar, coloca antes el elemento principal.');return}
-  const parent=r.arr[r.index-1];r.arr.splice(r.index,1);parent.children=parent.children||[];parent.children.push(r.item);
- }else if(dir==='up'&&r.parent){
-  const parentRef=locate(list.items,r.parent.id);if(!parentRef)return;
-  r.arr.splice(r.index,1);parentRef.arr.splice(parentRef.index+1,0,r.item);
- }else if(dir==='del'){r.arr.splice(r.index,1)}
- save();render();
+  if(r.index===0){toast('Para anidar, debe existir un elemento anterior en el mismo nivel.');return}
+  const parent=r.arr[r.index-1];
+  r.arr.splice(r.index,1);
+  parent.children=parent.children||[];
+  parent.children.push(r.item);
+  save();render();return;
+ }
+ if(dir==='up'){
+  if(!r.parent){toast('Este elemento ya está en el nivel principal.');return}
+  const parentRef=locate(list.items,r.parent.id);
+  if(!parentRef)return;
+  r.arr.splice(r.index,1);
+  parentRef.arr.splice(parentRef.index+1,0,r.item);
+  save();render();return;
+ }
+ if(dir==='del'){
+  openDialog('Eliminar elemento',`<p>¿Eliminar «${esc(r.item.text)}»${r.item.children?.length?' y todos sus subelementos':''}?</p>`,()=>{
+   const current=locate(list.items,id);
+   if(current)current.arr.splice(current.index,1);
+  });
+  return;
+ }
 }
 document.querySelector('#addList').onclick=()=>{let l=blankList(state.lists.length+1);state.lists.push(l);save();editingLists.add(l.id);activeListId=l.id;render();toast('¡Nueva lista creada! Ya puedes añadir elementos.')};
 document.querySelector('#deleteLists').onclick=()=>{deleteMode=!deleteMode;render()};
 document.querySelector('#backHome').onclick=()=>{activeListId=null;deleteMode=false;render()};
 document.querySelector('#export').onclick=()=>{let blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='mi-checklist-respaldo.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);toast('Copia de seguridad preparada')};
-document.querySelector('#import').onclick=()=>document.querySelector('#file').click();
+document.querySelector('#import').onclick=()=>openDialog('Restaurar copia', '<p>La restauración reemplazará todas las listas actuales. ¿Quieres continuar?</p>', ()=>document.querySelector('#file').click());
 document.querySelector('#file').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let x=JSON.parse(await f.text());if(!Array.isArray(x.lists))throw Error();state=x;save();editingLists.clear();render();toast('Copia restaurada')}catch(err){toast('El archivo no parece una copia válida')}e.target.value=''};
 render();
 </script></body></html>
