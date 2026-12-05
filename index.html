@@ -2,7 +2,11 @@
 <html lang="es">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#151522"><title>Mi Checklist Musical v10.3</title>
+<meta name="theme-color" content="#151522"><title>Mi Checklist Musical v10.4</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mi Checklist">
 <style>
 :root{--bg:#101019;--panel:#1b1b29;--panel2:#242438;--text:#f5f4fb;--muted:#aaa8bd;--accent:#4f9dff;--green:#70d6a3;--line:#37364b}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
@@ -40,7 +44,7 @@ select,input,textarea{font:inherit;color:var(--text);background:var(--panel2);bo
 .dialog h3{margin-top:0}.dialog textarea{width:100%;min-height:180px}.dialog input{width:100%;margin:7px 0}
 </style></head>
 <body>
-<header><h1>🎚️ Mi Checklist Musical <span class="version">v10.3</span></h1><div class="sub">Tus listas, a tu ritmo. Los cambios se guardan automáticamente en este iPhone.</div></header>
+<header><h1>🎚️ Mi Checklist Musical <span class="version">v10.4</span></h1><div class="sub">Tus listas, a tu ritmo. Los cambios se guardan automáticamente en este iPhone.</div></header>
 <main>
 <section id="homeView">
 <div class="toolbar">
@@ -274,4 +278,33 @@ document.querySelector('#export').onclick=()=>{let blob=new Blob([JSON.stringify
 document.querySelector('#import').onclick=()=>openDialog('Restaurar copia', '<p>La restauración reemplazará todas las listas actuales. ¿Quieres continuar?</p>', ()=>document.querySelector('#file').click());
 document.querySelector('#file').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let x=JSON.parse(await f.text());if(!Array.isArray(x.lists))throw Error();state=x;save();editingLists.clear();render();toast('Copia restaurada')}catch(err){toast('El archivo no parece una copia válida')}e.target.value=''};
 render();
+
+// PWA: comprobar actualizaciones al abrir Safari o la app instalada.
+if ('serviceWorker' in navigator) {
+ window.addEventListener('load', async () => {
+  try {
+   const registration = await navigator.serviceWorker.register('./sw.js?v=16', {updateViaCache:'none'});
+   registration.update().catch(()=>{});
+   if (registration.waiting) registration.waiting.postMessage({type:'SKIP_WAITING'});
+   registration.addEventListener('updatefound', () => {
+    const worker = registration.installing;
+    if (!worker) return;
+    worker.addEventListener('statechange', () => {
+     if (worker.state === 'installed' && navigator.serviceWorker.controller) {
+      worker.postMessage({type:'SKIP_WAITING'});
+     }
+    });
+   });
+   let refreshing = false;
+   navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (refreshing) return;
+    refreshing = true;
+    window.location.reload();
+   });
+  } catch (error) {
+   console.warn('No se pudo comprobar la actualización de la app', error);
+  }
+ });
+}
+
 </script></body></html>
