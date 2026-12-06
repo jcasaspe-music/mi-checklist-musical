@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#151522"><title>Mi Checklist Musical v11.0</title>
+<meta name="theme-color" content="#151522"><title>Mi Checklist Musical v11.1</title>
 <link rel="manifest" href="./manifest.webmanifest?v=22">
 <link rel="apple-touch-icon" sizes="180x180" href="./checklist-musical-180-v18.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -38,6 +38,9 @@ select,input,textarea{font:inherit;color:var(--text);background:var(--panel2);bo
 .itemtools button{min-width:34px;min-height:34px}.itemtools button{padding:6px 8px;font-size:12px;border-radius:8px}
 .editing .label{display:none}.editing .edittext{display:block}.edittext{display:none;flex:1;min-width:0;width:100%;padding:8px}
 .indent{margin-left:22px;border-left:2px solid #315b88;padding-left:9px}
+.optional-section{margin-top:22px;padding:13px 12px 10px;border:2px dashed #6383a8;border-radius:15px;background:rgba(39,62,88,.12)}
+.optional-title{font-size:17px;font-weight:750;letter-spacing:.2px;margin:0 0 8px;color:#c8ddf5}
+.optional-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
 .version{font-size:.58em;font-weight:600;color:var(--muted);white-space:nowrap;vertical-align:middle;margin-left:4px}.empty{color:var(--muted);padding:14px 4px;font-size:14px}
 .home-list{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:16px;margin:9px 0;background:var(--panel);border:1px solid var(--line);border-radius:15px}
 .home-list .ico{font-size:25px}.home-list .name{font-size:16px;font-weight:650;flex:1}
@@ -54,7 +57,7 @@ select,input,textarea{font:inherit;color:var(--text);background:var(--panel2);bo
 .updatebox .music{font-size:42px;margin-bottom:8px}.updatebox h2{font-size:23px;margin:4px 0 10px}.updatebox p{color:#d0d4e1;line-height:1.45;margin:8px 0 18px}.updatebox .primary{width:100%;padding:15px;font-size:16px}.updatebox .later{margin-top:10px;background:transparent;color:#c4c5d2;text-decoration:underline}
 </style></head>
 <body>
-<header><h1>🎚️ Mi Checklist Musical <span class="version">v11.0</span></h1><div class="sub">Tus listas, a tu ritmo. Los cambios se guardan automáticamente en este iPhone.</div></header>
+<header><h1>🎚️ Mi Checklist Musical <span class="version">v11.1</span></h1><div class="sub">Tus listas, a tu ritmo. Los cambios se guardan automáticamente en este iPhone.</div></header>
 <main>
 <section id="homeView">
 <div class="toolbar">
@@ -96,7 +99,7 @@ function load(){
  try{
   let x=JSON.parse(localStorage.getItem(KEY));
   if(x&&Array.isArray(x.lists)){
-   x.lists=x.lists.map((list,i)=>({id:list.id||uid(),name:(typeof list.name==='string'&&list.name.trim())?list.name:'Lista '+(i+1),icon:list.icon||icons[i%icons.length],items:Array.isArray(list.items)?list.items:[]}));
+   x.lists=x.lists.map((list,i)=>({id:list.id||uid(),name:(typeof list.name==='string'&&list.name.trim())?list.name:'Lista '+(i+1),icon:list.icon||icons[i%icons.length],items:Array.isArray(list.items)?list.items:[],optionalEnabled:!!list.optionalEnabled,optionalItems:Array.isArray(list.optionalItems)?list.optionalItems:[]}));
    return x;
   }
  }catch(e){console.warn('No se pudo leer el almacenamiento local',e)}
@@ -105,7 +108,7 @@ function load(){
 function save(){
  try{
   // Normaliza nombres antes de persistir para evitar que una lista quede sin título.
-  state.lists.forEach((list,i)=>{if(typeof list.name!=='string'||!list.name.trim())list.name='Lista '+(i+1);if(!Array.isArray(list.items))list.items=[]});
+  state.lists.forEach((list,i)=>{if(typeof list.name!=='string'||!list.name.trim())list.name='Lista '+(i+1);if(!Array.isArray(list.items))list.items=[];if(!Array.isArray(list.optionalItems))list.optionalItems=[];list.optionalEnabled=!!list.optionalEnabled});
   localStorage.setItem(KEY,JSON.stringify(state));
  }catch(e){toast('No se pudo guardar en este navegador')}
 }
@@ -124,7 +127,7 @@ function render(){
   const list=state.lists.find(x=>x.id===activeListId);
   if(!list){activeListId=null;render();return}
   const host=document.querySelector('#activeList');host.innerHTML='';
-  const isEdit=editingLists.has(list.id),[total,done]=counts(list.items),card=document.createElement('section');
+  const isEdit=editingLists.has(list.id),allItems=[...(list.items||[]),...(list.optionalEnabled?(list.optionalItems||[]):[])],[total,done]=counts(allItems),card=document.createElement('section');
   const editButton=document.querySelector('#toggleEdit');
   editButton.textContent=isEdit?'✓ Terminar edición':'✏️ Editar';
   editButton.onclick=()=>{if(editingLists.has(list.id))editingLists.delete(list.id);else editingLists.add(list.id);render()};
@@ -132,10 +135,11 @@ function render(){
   card.innerHTML=`<div class="listhead"><span class="ico">${esc(list.icon)}</span><h2>${esc(list.name)}</h2><span class="small">${done}/${total}</span></div>
   <div class="progress"><div class="bar" style="width:${total?done/total*100:0}%"></div></div><div class="small">${total?Math.round(done/total*100)+'% completado':'Lista vacía'}</div>
   <div class="listactions ${isEdit?'':'hidden'}" style="margin:14px 0 12px;padding:12px;background:#202b3d;border:1px solid #315b88;border-radius:13px">
-  <button data-act="paste">＋ Pegar varios</button><button data-act="add">＋ Añadir ítem</button><button data-act="rename">✏️ Nombre e icono</button><button data-act="remove">Eliminar lista</button></div>
+  <button data-act="paste">＋ Pegar varios</button><button data-act="add">＋ Añadir ítem</button><button data-act="rename">✏️ Nombre e icono</button><button data-act="optional">${list.optionalEnabled?'✓ Opcionales activados':'＋ Agregar sección Opcionales'}</button><button data-act="remove">Eliminar lista</button></div>
   <div class="listactions"><button data-act="all">${total&&done===total?'☐ Desmarcar todo':'☑ Marcar todo'}</button></div>
-  <div class="items"></div>`;
-  renderItems(list.items,card.querySelector('.items'),0,list.id,isEdit);
+  <div class="items"></div><div class="optional-section ${list.optionalEnabled?'':'hidden'}"><div class="optional-title">Opcionales</div><div class="optional-items"></div><div class="optional-actions ${isEdit?'':'hidden'}"><button data-act="addoptional">＋ Añadir opcional</button><button data-act="pasteoptional">＋ Pegar varios</button></div></div>`;
+  renderItems(list.items,card.querySelector('.items'),0,list.id,isEdit,'items');
+  if(list.optionalEnabled)renderItems(list.optionalItems||[],card.querySelector('.optional-items'),0,list.id,isEdit,'optionalItems');
   card.querySelectorAll('button[data-act]').forEach(b=>b.addEventListener('click',()=>act(list,b.dataset.act)));
   host.appendChild(card);return;
  }
@@ -143,7 +147,7 @@ function render(){
  const root=document.querySelector('#lists');root.innerHTML='';
  document.querySelector('#deleteLists').textContent=deleteMode?'✓ Terminar eliminación':'－ Eliminar listas';
  state.lists.forEach(list=>{
-  const [total,done]=counts(list.items),row=document.createElement('div');
+  const [total,done]=counts([...(list.items||[]),...(list.optionalEnabled?(list.optionalItems||[]):[])]),row=document.createElement('div');
   row.className='home-list';
   row.innerHTML=`<span class="ico">${esc(list.icon)}</span><span class="name">${esc(list.name)}</span><span class="meta">${done}/${total}</span>${deleteMode?'<button class="delete-one" aria-label="Eliminar lista">×</button>':'<button class="duplicate-one" aria-label="Duplicar lista" title="Duplicar lista">⧉</button><span aria-hidden="true">›</span>'}`;
   if(deleteMode){
@@ -159,13 +163,13 @@ function render(){
 function cloneItemsWithNewIds(items){return (items||[]).map(item=>({id:uid(),text:String(item.text??''),done:!!item.done,children:cloneItemsWithNewIds(item.children||[])}))}
 function duplicateList(id){
  const source=state.lists.find(x=>x.id===id);if(!source)return;
- const copy={id:uid(),name:(source.name||'Lista')+' (copia)',icon:source.icon||icons[0],items:cloneItemsWithNewIds(source.items||[])};
+ const copy={id:uid(),name:(source.name||'Lista')+' (copia)',icon:source.icon||icons[0],items:cloneItemsWithNewIds(source.items||[]),optionalEnabled:!!source.optionalEnabled,optionalItems:cloneItemsWithNewIds(source.optionalItems||[])};
  const index=state.lists.findIndex(x=>x.id===id);state.lists.splice(index+1,0,copy);save();render();toast('Lista duplicada. Puedes cambiarle el nombre desde Editar.');
 }
-function renderItems(items,host,depth,listId,isEdit){
+function renderItems(items,host,depth,listId,isEdit,sectionKey='items'){
  if(!items.length&&depth===0){host.innerHTML=`<div class="empty">${isEdit?'Pega o añade elementos a esta lista.':'Lista vacía. Activa la edición para añadir elementos.'}</div>`;return}
  items.forEach(item=>{
-  const row=document.createElement('div');row.className='item'+(item.done?' done':'')+(depth?' indent':'');row.dataset.itemId=item.id;
+  const row=document.createElement('div');row.className='item'+(item.done?' done':'')+(depth?' indent':'');row.dataset.itemId=item.id;row.dataset.section=sectionKey;
   // Indent proportionally to the actual hierarchy depth: each nested level
   // moves farther right, instead of giving every child the same 22px offset.
   row.style.marginLeft=(depth*22)+'px';
@@ -173,7 +177,7 @@ function renderItems(items,host,depth,listId,isEdit){
   <div class="itemtools ${isEdit?'':'hidden'}"><button data-dir="addchild" title="Añadir subítem dentro de este elemento" ${depth>=4?'disabled':''}>＋</button><button data-dir="raise" title="Subir un puesto">↑</button><button data-dir="lower" title="Bajar un puesto">↓</button><button data-dir="child" title="Anidar bajo el elemento inmediatamente anterior en pantalla">↳</button><button data-dir="up" title="Desanidar">↰</button><button data-dir="del" title="Eliminar">×</button></div>`;
   row.querySelector('input[type=checkbox]').addEventListener('change',e=>{item.done=e.target.checked;save();render()});
   const inp=row.querySelector('.edittext');inp.addEventListener('change',()=>{item.text=inp.value.trim()||item.text;save();render()});
-  row.querySelectorAll('.itemtools button').forEach(b=>b.addEventListener('click',()=>moveItem(listId,item.id,b.dataset.dir)));
+  row.querySelectorAll('.itemtools button').forEach(b=>b.addEventListener('click',()=>moveItem(listId,item.id,b.dataset.dir,sectionKey)));
   host.appendChild(row);
   if(isEdit){
    const handle=row.querySelector('.draghandle');
@@ -204,7 +208,7 @@ function renderItems(items,host,depth,listId,isEdit){
      const targetId=target.dataset.itemId;
      if(targetId&&targetId!==current.fromId){
       const box=target.getBoundingClientRect();
-      reorderItem(current.listId,current.fromId,targetId,e.clientY>=box.top+box.height/2);
+      reorderItem(current.listId,current.fromId,targetId,e.clientY>=box.top+box.height/2,sectionKey);
      }
     }
     clearDragMarks();
@@ -212,23 +216,28 @@ function renderItems(items,host,depth,listId,isEdit){
    handle.addEventListener('pointerup',finishDrag);
    handle.addEventListener('pointercancel',()=>{dragState=null;clearDragMarks()});
   }
-  if(item.children?.length)renderItems(item.children,host,depth+1,listId,isEdit);
+  if(item.children?.length)renderItems(item.children,host,depth+1,listId,isEdit,sectionKey);
  });
 }
+function pasteInto(target,raw){let stack=[{level:-1,children:target}];raw.split(/\r?\n/).filter(x=>x.trim()).forEach(line=>{let lead=(line.match(/^[\t ]*/)||[''])[0],level=Math.min(4,lead.includes('\t')?lead.length:Math.floor(lead.length/2));while(stack.length>1&&stack[stack.length-1].level>=level)stack.pop();let node={id:uid(),text:line.trim(),done:false,children:[]};stack[stack.length-1].children.push(node);stack.push({level,children:node.children})})}
 function act(list,action){
  if(action==='mode'){if(editingLists.has(list.id))editingLists.delete(list.id);else editingLists.add(list.id);render();return}
- if(action==='all'){let [t,d]=counts(list.items),v=!(t>0&&t===d);walk(list.items,x=>x.done=v);save();render();return}
+ if(action==='all'){const roots=[...(list.items||[]),...(list.optionalEnabled?(list.optionalItems||[]):[])];let [t,d]=counts(roots),v=!(t>0&&t===d);roots.forEach(root=>walk([root],x=>x.done=v));save();render();return}
+ if(action==='optional'){list.optionalEnabled=!list.optionalEnabled;list.optionalItems=list.optionalItems||[];save();render();toast(list.optionalEnabled?'Sección Opcionales agregada':'Sección Opcionales oculta');return}
+ if(action==='addoptional')openDialog('Añadir opcional','<input id="newtext" placeholder="Nombre del opcional">',()=>{let t=document.querySelector('#newtext').value.trim();if(t){list.optionalItems=list.optionalItems||[];list.optionalItems.unshift({id:uid(),text:t,done:false,children:[]})}});
+ if(action==='pasteoptional')openDialog('Pegar opcionales','<p class="small">Pega tus elementos, uno por línea. Puedes usar dos espacios o tabulación al inicio para crear subelementos.</p><textarea id="pastebox" placeholder="Adaptador&#10;Cable extra&#10;  Cable corto"></textarea>',()=>{let raw=document.querySelector('#pastebox').value;if(!raw.trim())return;list.optionalItems=list.optionalItems||[];pasteInto(list.optionalItems,raw)});
  if(action==='add')openDialog('Añadir ítem','<input id="newtext" placeholder="Nombre del elemento">',()=>{let t=document.querySelector('#newtext').value.trim();if(t)list.items.unshift({id:uid(),text:t,done:false,children:[]})});
- if(action==='paste')openDialog('Pegar lista','<p class="small">Pega tus elementos, uno por línea. Puedes usar dos espacios o tabulación al inicio para crear subelementos.</p><textarea id="pastebox" placeholder="Cables&#10;  Cable de bajo&#10;  Cable XLR&#10;Afinador"></textarea>',()=>{let raw=document.querySelector('#pastebox').value;if(!raw.trim())return;let stack=[{level:-1,children:list.items}];raw.split(/\r?\n/).filter(x=>x.trim()).forEach(line=>{let lead=(line.match(/^[\t ]*/)||[''])[0],level=Math.min(4,lead.includes('\t')?lead.length:Math.floor(lead.length/2));while(stack.length>1&&stack[stack.length-1].level>=level)stack.pop();let node={id:uid(),text:line.trim(),done:false,children:[]};stack[stack.length-1].children.push(node);stack.push({level,children:node.children})})});
+ if(action==='paste')openDialog('Pegar lista','<p class="small">Pega tus elementos, uno por línea. Puedes usar dos espacios o tabulación al inicio para crear subelementos.</p><textarea id="pastebox" placeholder="Cables&#10;  Cable de bajo&#10;  Cable XLR&#10;Afinador"></textarea>',()=>{let raw=document.querySelector('#pastebox').value;if(raw.trim())pasteInto(list.items,raw)});
  if(action==='rename')openDialog('Editar lista',`<input id="listname" value="${esc(list.name)}" placeholder="Nombre"><p class="small">Elige un icono musical</p><select id="listicon">${icons.map(x=>`<option ${x===list.icon?'selected':''}>${x}</option>`).join('')}</select>`,()=>{list.name=document.querySelector('#listname').value.trim()||list.name;list.icon=document.querySelector('#listicon').value});
  if(action==='remove')openDialog('Eliminar lista',`<p>¿Eliminar «${esc(list.name)}» y todos sus elementos?</p>`,()=>{state.lists=state.lists.filter(x=>x.id!==list.id);editingLists.delete(list.id)});
 }
 function openDialog(title,body,fn){document.querySelector('#dtitle').textContent=title;document.querySelector('#dbody').innerHTML=body;document.querySelector('#dok').textContent=title.toLowerCase().includes('eliminar')?'Eliminar':title.toLowerCase().includes('restaurar')?'Continuar':'Guardar';dialogAction=fn;document.querySelector('#dialog').classList.remove('hidden')}
 document.querySelector('#dcancel').onclick=()=>document.querySelector('#dialog').classList.add('hidden');
 document.querySelector('#dok').onclick=()=>{dialogAction?.();save();document.querySelector('#dialog').classList.add('hidden');render()};
-function reorderItem(listId,fromId,toId,after){
+function reorderItem(listId,fromId,toId,after,sectionKey='items'){
  const list=state.lists.find(x=>x.id===listId);if(!list)return;
- const from=locate(list.items,fromId),to=locate(list.items,toId);if(!from||!to)return;
+ const roots=sectionKey==='optionalItems'?(list.optionalItems||[]):list.items;
+ const from=locate(roots,fromId),to=locate(roots,toId);if(!from||!to)return;
  // Reorder within the same parent level only; this avoids accidentally changing nesting.
  if(from.arr!==to.arr){toast('Arrastra dentro del mismo nivel. Para anidar usa ↳.');render();return}
  const moved=from.item;from.arr.splice(from.index,1);
@@ -247,11 +256,12 @@ function subtreeHeight(node){
  if(!kids.length)return 0;
  return 1+Math.max(...kids.map(subtreeHeight));
 }
-function moveItem(listId,id,dir){
+function moveItem(listId,id,dir,sectionKey='items'){
  const list=state.lists.find(x=>x.id===listId);if(!list)return;
- let r=locate(list.items,id);if(!r)return;
+ const roots=sectionKey==='optionalItems'?(list.optionalItems=list.optionalItems||[]):list.items;
+ let r=locate(roots,id);if(!r)return;
  if(dir==='addchild'){
-  const depth=flattenItems(list.items).find(x=>x.item.id===id)?.depth??0;
+  const depth=flattenItems(roots).find(x=>x.item.id===id)?.depth??0;
   if(depth>=4){toast('Máximo 5 niveles: no puedes añadir más subniveles aquí.');return}
   openDialog('Añadir subítem',`<p class="small">Se añadirá dentro de «${esc(r.item.text)}».</p><input id="newtext" placeholder="Nombre del subítem">`,()=>{
    const t=document.querySelector('#newtext').value.trim();
@@ -268,14 +278,14 @@ function moveItem(listId,id,dir){
  if(dir==='child'){
   // Read the previous row from the rendered list, so the rule matches
   // exactly what the user sees on screen (not merely the current array).
-  const rows=[...document.querySelectorAll('#activeList .item')];
+  const rows=[...document.querySelectorAll('#activeList .item')].filter(row=>row.dataset.section===sectionKey);
   const currentIndex=rows.findIndex(row=>row.dataset.itemId===id);
   if(currentIndex<=0){
    toast('No hay un elemento visual anterior al cual anidar este ítem.');
    return;
   }
   const previousId=rows[currentIndex-1].dataset.itemId;
-  const targetRef=locate(list.items,previousId);
+  const targetRef=locate(roots,previousId);
   if(!targetRef){
    toast('No pude identificar el elemento anterior. Actualiza la lista e inténtalo de nuevo.');
    return;
@@ -289,14 +299,15 @@ function moveItem(listId,id,dir){
   let ancestor=r.parent, isAncestor=false;
   while(ancestor){
    if(ancestor.id===parent.id){isAncestor=true;break}
-   const ancestorRef=locate(list.items,ancestor.id);
+   const ancestorRef=locate(roots,ancestor.id);
    ancestor=ancestorRef?ancestorRef.parent:null;
   }
   if(isAncestor){
    toast('No puedes anidar un elemento dentro de uno de sus propios antecesores.');
    return;
   }
-  const resultingDeepestLevel=targetRef.depth+1+subtreeHeight(r.item);
+  const targetDepth=flattenItems(roots).find(x=>x.item.id===previousId)?.depth??0;
+  const resultingDeepestLevel=targetDepth+1+subtreeHeight(r.item);
   if(resultingDeepestLevel>4){
    toast('Máximo 5 niveles: no se puede anidar más este elemento.');
    return;
@@ -312,7 +323,7 @@ function moveItem(listId,id,dir){
  }
  if(dir==='up'){
   if(!r.parent){toast('Este elemento ya está en el nivel principal.');return}
-  const parentRef=locate(list.items,r.parent.id);
+  const parentRef=locate(roots,r.parent.id);
   if(!parentRef)return;
   r.arr.splice(r.index,1);
   parentRef.arr.splice(parentRef.index+1,0,r.item);
@@ -320,7 +331,7 @@ function moveItem(listId,id,dir){
  }
  if(dir==='del'){
   openDialog('Eliminar elemento',`<p>¿Eliminar «${esc(r.item.text)}»${r.item.children?.length?' y todos sus subelementos':''}?</p>`,()=>{
-   const current=locate(list.items,id);
+   const current=locate(roots,id);
    if(current)current.arr.splice(current.index,1);
   });
   return;
@@ -358,7 +369,7 @@ if ('serviceWorker' in navigator) {
  };
  window.addEventListener('load', async () => {
   try {
-   swRegistration = await navigator.serviceWorker.register('./sw.js?v=22', {updateViaCache:'none'});
+   swRegistration = await navigator.serviceWorker.register('./sw.js?v=23', {updateViaCache:'none'});
    if (swRegistration.waiting && navigator.serviceWorker.controller) showUpdatePrompt();
    swRegistration.addEventListener('updatefound', () => {
     const worker = swRegistration.installing;
