@@ -40,3 +40,11 @@ Esta entrega no está desplegada. La rama `main` de producción no fue modificad
 - `css/styles.css`: estilos de la aplicación.
 
 Se mantiene la clave `miChecklistMusical_v1` para conservar los datos existentes.
+
+
+## v11.4 — Blue Stage
+
+- Fondo cinematográfico con iluminación azul y blanca creado con gradientes CSS, sin imágenes externas.
+- Tarjetas translúcidas con desenfoque y bordes azulados.
+- Contraste reforzado para mantener la lectura.
+- Sin cambios en lógica, almacenamiento ni formato de respaldos.

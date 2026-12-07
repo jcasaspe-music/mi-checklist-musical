@@ -2,7 +2,6 @@
 import { KEY, icons } from './state.js';
 import { loadState, saveState } from './storage.js';
 import { uid, blankList, normalizeData, walk, counts, esc, locate } from './utils.js';
-const KEY='miChecklistMusical_v1', icons=['🎸','🎹','🎤','🎧','🥁','🎛️','🎷','🎺','🎼','🔊','🎻','🎚️'];
 let state=loadState(), editingLists=new Set(), dialogAction=null;
 
 

@@ -1,4 +1,4 @@
-const CACHE = "mi-checklist-musical-v25";
+const CACHE = "mi-checklist-musical-v26";
 const FILES = [
  "./", "./index.html", "./css/styles.css", "./js/app.js", "./js/state.js", "./js/storage.js", "./js/utils.js", "./manifest.webmanifest",
  "./checklist-musical-180-v18.png", "./checklist-musical-192-v18.png", "./checklist-musical-512-v18.png"
