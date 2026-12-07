@@ -56,3 +56,12 @@ Se mantiene la clave `miChecklistMusical_v1` para conservar los datos existentes
 - Incrementada la caché a `mi-checklist-musical-v27` para instalar un app shell nuevo que incluye `css/styles.css` Blue Stage.
 - Incrementada la versión de referencia del manifiesto.
 - Sin cambios en los datos, módulos de negocio ni diseño Blue Stage.
+
+
+## v11.4.2 — Blue Stage refinado
+
+- Refuerzo de focos blancos y haces azules laterales mediante gradientes CSS.
+- Añadidos neblina ambiental y reflejos suaves de escenario en la zona inferior.
+- Se mantienen tarjetas translúcidas y contraste de lectura.
+- Sin imágenes externas ni cambios en la lógica de la aplicación.
+- Actualización PWA: registro `sw.js?v=26`, caché `mi-checklist-musical-v28`.

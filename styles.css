@@ -168,3 +168,59 @@ select,input,textarea{
 @media (prefers-reduced-transparency:reduce){
   .card,.home-list,header,button,.btn{backdrop-filter:none;-webkit-backdrop-filter:none}
 }
+
+
+/* v11.4.2 — Blue Stage: haces de escenario y suelo reflectante */
+body{
+  background:
+    /* focos blancos en los extremos superiores */
+    radial-gradient(ellipse 7rem 19rem at 2% 7%,rgba(239,248,255,.30),transparent 74%),
+    radial-gradient(ellipse 8rem 20rem at 98% 8%,rgba(244,250,255,.27),transparent 74%),
+    /* haces azules diagonales */
+    conic-gradient(from 205deg at 3% 5%,transparent 0deg,rgba(33,151,255,.20) 9deg,transparent 23deg),
+    conic-gradient(from 155deg at 97% 5%,transparent 0deg,rgba(35,143,255,.21) 10deg,transparent 24deg),
+    /* atmósfera azul y neblina */
+    radial-gradient(ellipse 34rem 29rem at 8% 34%,rgba(0,126,255,.26),transparent 75%),
+    radial-gradient(ellipse 30rem 31rem at 92% 37%,rgba(30,134,255,.22),transparent 76%),
+    radial-gradient(ellipse 42rem 22rem at 50% 80%,rgba(20,91,157,.20),transparent 78%),
+    linear-gradient(180deg,#071426 0%,#0a2039 54%,#061321 100%);
+  background-attachment:fixed;
+}
+body::before{
+  content:"";
+  position:fixed;
+  inset:0;
+  z-index:-1;
+  pointer-events:none;
+  opacity:1;
+  background:
+    /* columnas de luz blanca suaves */
+    linear-gradient(112deg,transparent 0 4%,rgba(226,242,255,.10) 8%,rgba(173,218,255,.06) 13%,transparent 23%),
+    linear-gradient(248deg,transparent 0 76%,rgba(226,242,255,.09) 84%,transparent 94%),
+    /* luz azul en el centro del escenario */
+    radial-gradient(ellipse 48rem 25rem at 50% 53%,rgba(18,112,205,.13),transparent 75%);
+  filter:blur(1px);
+}
+body::after{
+  content:"";
+  position:fixed;
+  left:0;right:0;bottom:0;height:25vh;
+  z-index:-1;
+  pointer-events:none;
+  background:
+    /* reflejos de los focos en el suelo */
+    radial-gradient(ellipse 15rem 3rem at 12% 82%,rgba(255,255,255,.24),transparent 75%),
+    radial-gradient(ellipse 18rem 4rem at 88% 85%,rgba(44,159,255,.25),transparent 76%),
+    linear-gradient(180deg,transparent 0%,rgba(4,20,36,.16) 26%,rgba(5,24,43,.72) 100%),
+    repeating-linear-gradient(176deg,transparent 0 18px,rgba(177,218,255,.025) 19px,transparent 21px);
+  border-top:1px solid rgba(196,225,255,.10);
+  box-shadow:0 -22px 55px rgba(22,115,190,.08);
+}
+@media (max-width:700px){
+  body{background-attachment:scroll}
+  body::before{opacity:.82}
+  body::after{height:19vh}
+}
+@media (prefers-reduced-motion:reduce){
+  body{background-attachment:scroll}
+}
