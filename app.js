@@ -284,7 +284,7 @@ if ('serviceWorker' in navigator) {
  };
  window.addEventListener('load', async () => {
   try {
-   swRegistration = await navigator.serviceWorker.register('./sw.js?v=24', {updateViaCache:'none'});
+   swRegistration = await navigator.serviceWorker.register('./sw.js?v=25', {updateViaCache:'none'});
    if (swRegistration.waiting && navigator.serviceWorker.controller) showUpdatePrompt();
    swRegistration.addEventListener('updatefound', () => {
     const worker = swRegistration.installing;

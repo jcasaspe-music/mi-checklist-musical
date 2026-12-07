@@ -48,3 +48,11 @@ Se mantiene la clave `miChecklistMusical_v1` para conservar los datos existentes
 - Tarjetas translúcidas con desenfoque y bordes azulados.
 - Contraste reforzado para mantener la lectura.
 - Sin cambios en lógica, almacenamiento ni formato de respaldos.
+
+
+## v11.4.1 — corrección de actualización PWA
+
+- Actualizada la URL de registro del Service Worker a `sw.js?v=25` para forzar la comprobación del script actualizado.
+- Incrementada la caché a `mi-checklist-musical-v27` para instalar un app shell nuevo que incluye `css/styles.css` Blue Stage.
+- Incrementada la versión de referencia del manifiesto.
+- Sin cambios en los datos, módulos de negocio ni diseño Blue Stage.
