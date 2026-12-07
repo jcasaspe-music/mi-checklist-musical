@@ -29,3 +29,14 @@ PWA para crear y administrar listas musicales. Esta entrega parte de la versión
 6. Probar modo offline y el aviso de actualización en una copia de prueba.
 
 Esta entrega no está desplegada. La rama `main` de producción no fue modificada.
+
+
+## v11.3 — separación inicial de módulos
+
+- `js/app.js`: arranque y coordinación de la interfaz.
+- `js/state.js`: clave histórica de almacenamiento e iconos disponibles.
+- `js/storage.js`: lectura y escritura de `localStorage`.
+- `js/utils.js`: utilidades compartidas, normalización y recorridos de elementos.
+- `css/styles.css`: estilos de la aplicación.
+
+Se mantiene la clave `miChecklistMusical_v1` para conservar los datos existentes.
