@@ -1,7 +1,31 @@
-# mi-checklist-musical
-Crea tus checklists para que no olvides llevar nada a tus eventos.  Se pueden editar, bloquear para solo marcar, anidar items y mas.
+# Mi Checklist Musical
 
-IMPORTANTE:
-- El repositorio y la aplicación web serán públicos. No subas listas personales ni datos privados.
-- El contenido de las listas se guarda en el almacenamiento local del navegador de ese iPhone; no se sincroniza automáticamente con iCloud ni con otros dispositivos.
-- Para instalar en iPhone: abre la URL en Safari > Compartir > Añadir a pantalla de inicio.
+PWA para crear y administrar listas musicales. Esta entrega parte de la versión de producción v11.1 y contiene una refactorización inicial v11.2.
+
+## Estructura
+
+- `index.html`: estructura y vistas principales.
+- `css/styles.css`: estilos de la aplicación.
+- `js/app.js`: lógica de la aplicación.
+- `sw.js`: caché offline y ciclo de actualización de la PWA.
+- `manifest.webmanifest`: configuración de instalación.
+- `checklist-musical-*.png`, `icon-*.png`: iconos conservados de la versión base.
+
+## Datos y compatibilidad
+
+- La clave de almacenamiento local sigue siendo `miChecklistMusical_v1`.
+- Se conserva el formato JSON de respaldo `{ "lists": [...] }`.
+- La restauración valida la estructura completa antes de reemplazar los datos actuales.
+- Se conservan los elementos anidados hasta cinco niveles y la sección Opcionales.
+- No hay sincronización automática entre dispositivos.
+
+## Pruebas recomendadas antes de publicar
+
+1. Abrir la app y comprobar que aparecen las listas existentes.
+2. Crear, editar, duplicar y eliminar una lista.
+3. Añadir elementos, subelementos y Opcionales; marcar y desmarcar.
+4. Exportar un respaldo y restaurarlo.
+5. Intentar restaurar un JSON inválido y confirmar que los datos actuales permanecen intactos.
+6. Probar modo offline y el aviso de actualización en una copia de prueba.
+
+Esta entrega no está desplegada. La rama `main` de producción no fue modificada.
